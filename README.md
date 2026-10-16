@@ -3,6 +3,12 @@
 Callsign Roll Log 的可选配套服务端，提供用户认证、Session/日志持久化、管理后台，以及协作 v1 的发布、成员和实时事件协议。
 客户端的本地记录、词库、历史和导入导出不依赖服务器或账号；只在需要云同步、好友及多人协作时部署本项目。
 
+## 文档
+
+- [使用手册](docs/user-guide.md)：成员门户、管理后台，以及好友协作、账号共享、公开页面的区别
+- [开发指南](docs/development.md)：目录、能力位、迁移和测试
+- 协议细节见下面的 API 文档。`docs/superpowers/` 是历史设计，不是现行接口
+
 完整协作协议见 [Session 协作 v1 设计](docs/superpowers/specs/2026-07-11-collaboration-v1-design.md)。
 当前专项 API 文档采用“主题 + `api-v1`”的 kebab-case 文件名：
 
@@ -409,6 +415,7 @@ Access token 默认 15 分钟有效，refresh token 默认 30 天有效并在刷
 ## 数据库迁移
 
 迁移作为 TypeScript 模块编译进 `dist`，启动时按版本和 checksum 顺序执行，不依赖运行时复制 `schema.sql`。
+完整版本名单以 `src/db/migrations.ts` 为准。下面只解释较早的迁移在做什么；v29 之后的账号共享、好友、批量授权、个人会话提升和共享词库见 [开发指南](docs/development.md)。
 
 基础迁移会：
 
