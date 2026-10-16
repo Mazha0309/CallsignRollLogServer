@@ -10,6 +10,7 @@ import { usePublicLiveshare } from './usePublicLiveshare';
 type Theme = 'system' | 'light' | 'dark';
 
 const PAGE_SIZE = 50;
+const OFFICIAL_SITE_URL = 'https://crl.mazha0309.com/';
 const REPOSITORY_URL = 'https://github.com/Mazha0309/CallsignRollLogServer';
 
 function storedPreference<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
@@ -128,18 +129,30 @@ function Value({ children }: { children: string | null | undefined }) {
   return <>{children || '—'}</>;
 }
 
+function ProjectNote({ t }: {
+  t: (key: MessageKey, values?: Record<string, string | number>) => string;
+}) {
+  return (
+    <p className="project-note">
+      {t('footerProject')}{' '}
+      <a href={OFFICIAL_SITE_URL} target="_blank" rel="noreferrer">
+        {t('footerWebsite')}
+      </a>
+      {t('footerOr')}
+      <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
+        {t('footerRepository')}
+      </a>
+    </p>
+  );
+}
+
 function SiteFooter({ t }: {
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
 }) {
   return (
     <footer className="site-footer">
       <p>{t('footer')}</p>
-      <p className="project-note">
-        {t('footerProject')}{' '}
-        <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
-          {t('footerRepository')}
-        </a>
-      </p>
+      <ProjectNote t={t} />
       <p className="copyright">{t('footerCopyright')}</p>
     </footer>
   );
@@ -151,12 +164,7 @@ function ArchiveFooter({ t }: {
   return (
     <footer className="site-footer">
       <p>{t('archiveFooter')}</p>
-      <p className="project-note">
-        {t('footerProject')}{' '}
-        <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
-          {t('footerRepository')}
-        </a>
-      </p>
+      <ProjectNote t={t} />
       <p className="copyright">{t('footerCopyright')}</p>
     </footer>
   );
