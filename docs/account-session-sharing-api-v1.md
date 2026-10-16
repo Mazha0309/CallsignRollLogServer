@@ -1,6 +1,6 @@
 # Account Session Sharing API v1
 
-账号对账号的申请制只读共享。共享不是个人云对拷，也不是自动成为协作成员。
+账号对账号的申请制只读共享。共享不是个人云对拷，也不是自动成为协作成员。词库联想和呼号一键复用是同一条授权上的可选开关，见 [Account Share Dictionary API v1](account-share-dictionary-api-v1.md)。
 
 能力位：`GET /api/v1/server-info` 的 `features` 含 `accountSessionSharing`。
 

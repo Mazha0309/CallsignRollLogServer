@@ -12,6 +12,7 @@ Callsign Roll Log 的可选配套服务端，提供用户认证、Session/日志
 - [Public Live Share Statistics API v1](docs/public-liveshare-statistics-api-v1.md)
 - [Public Archive Lists API v1](docs/public-archive-lists-api-v1.md)
 - [Account Session Sharing API v1](docs/account-session-sharing-api-v1.md)
+- [Account Share Dictionary API v1](docs/account-share-dictionary-api-v1.md)
 - [好友、会话邀请与申请 API v1](docs/friends-collaboration-api-v1.md)
 
 新版共享入口为“好友与协作”：添加好友、处理消息、邀请或申请加入会话。

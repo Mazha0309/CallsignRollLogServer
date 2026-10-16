@@ -34,6 +34,7 @@ export function createServerInfoRouter(dependencies: ServerInfoDependencies = {}
         'personalCloudSnapshots',
         'personalDictionarySnapshots',
         'accountSessionSharing',
+        'accountShareDictionary',
         'batchSessionSharing',
         'personalSharePromotion',
         'friendCollaboration',

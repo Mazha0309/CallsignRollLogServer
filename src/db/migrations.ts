@@ -2404,6 +2404,19 @@ const migrations: readonly Migration[] = [
       }
     },
   },
+  {
+    version: 34,
+    name: 'account_share_dictionary',
+    checksum: checksum('34', 'account_share_dictionary', 'grant-scoped-read-only-dictionary:v1'),
+    up(db) {
+      addColumnIfMissing(
+        db,
+        'account_share_grants',
+        'share_dictionary',
+        'INTEGER NOT NULL DEFAULT 0 CHECK (share_dictionary IN (0,1))',
+      );
+    },
+  },
 ];
 
 function validateMigrationDefinitions(): void {
