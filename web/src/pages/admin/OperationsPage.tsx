@@ -12,6 +12,7 @@ import {
   Alert,
   Button,
   Card,
+  Collapse,
   Descriptions,
   Form,
   InputNumber,
@@ -414,7 +415,31 @@ export default function OperationsPage() {
         <Alert showIcon type="warning" message={t('admin.pruneWarning')} style={{ marginBottom: 18 }} />
         <Form layout="vertical"><Form.Item label={t('admin.retentionDays')}><InputNumber min={1} max={3650} value={days} onChange={(value) => setDays(value ?? 30)} style={{ width: '100%' }} /></Form.Item></Form>
         <Space wrap><Button icon={<SearchOutlined />} loading={working} onClick={() => void previewRetention()}>{t('admin.preview')}</Button><Button danger type="primary" icon={<DeleteOutlined />} onClick={() => setPruneOpen(true)}>{t('admin.prune')}</Button></Space>
-        {preview && <pre className="json-preview" style={{ marginTop: 18 }}>{JSON.stringify(preview, null, 2)}</pre>}
+        {preview && (
+          <Descriptions
+            column={{ xs: 1, sm: 2 }}
+            size="small"
+            style={{ marginTop: 18 }}
+            items={[
+              { key: 'scanned', label: t('admin.retentionScanned'), children: Number(preview.scannedSessionCount ?? 0).toLocaleString(locale) },
+              { key: 'affected', label: t('admin.retentionAffected'), children: Number(preview.affectedSessionCount ?? 0).toLocaleString(locale) },
+              { key: 'events', label: t('admin.retentionEvents'), children: Number(preview.eventCount ?? 0).toLocaleString(locale) },
+              { key: 'more', label: t('admin.retentionMore'), children: preview.hasMore === true ? t('common.yes') : t('common.no') },
+              { key: 'cutoff', label: t('admin.retentionCutoff'), children: typeof preview.cutoffOccurredBefore === 'string' ? formatTimestamp(preview.cutoffOccurredBefore, locale) : '—' },
+              { key: 'evaluated', label: t('admin.retentionEvaluated'), children: typeof preview.evaluatedAt === 'string' ? formatTimestamp(preview.evaluatedAt, locale) : '—' },
+            ]}
+          />
+        )}
+        {preview && (
+          <Collapse
+            ghost
+            items={[{
+              key: 'raw',
+              label: t('admin.rawDetail'),
+              children: <pre className="json-preview">{JSON.stringify(preview, null, 2)}</pre>,
+            }]}
+          />
+        )}
       </Card>
       <Card className="surface" title={t('backup.title')}><Alert showIcon type="info" message={t('backup.scope')} style={{ marginBottom: 16 }} /><Button type="primary" icon={<DownloadOutlined />} onClick={() => navigate('/admin/backups')}>{t('backup.title')}</Button></Card>
     </div>

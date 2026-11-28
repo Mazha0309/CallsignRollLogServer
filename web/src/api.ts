@@ -829,7 +829,7 @@ export const adminApi = {
     unwrap(api.post('/admin/database-recovery/confirm', { id: preview.id, sha256: preview.sha256, reason, confirmation },
       { headers: { 'Idempotency-Key': mutationId } })),
   downloadSafetyBackup: (reason: string) => downloadAdminFile('/admin/database-recovery/safety-backup', { reason }, 'openlogtool-before-restore.sqlite3'),
-  audit: (params: { page: number; pageSize: number; action?: string }) =>
+  audit: (params: { page: number; pageSize: number; action?: string; actorUserId?: string; targetId?: string }) =>
     unwrap(api.get<Page<AuditEvent>>('/admin/governance-audit-events', { params })),
   metrics: () => unwrap(api.get<CollaborationMetrics>('/admin/collaboration-metrics')),
   publicLiveshareStats: (limit = 50) =>

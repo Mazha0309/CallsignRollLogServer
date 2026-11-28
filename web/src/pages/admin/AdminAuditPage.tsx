@@ -1,29 +1,124 @@
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Input, Table, Tag } from 'antd';
+import { Button, Card, Collapse, Descriptions, Input, Select, Space, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { adminApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
-import { useI18n } from '../../useI18n';
 import type { AuditEvent } from '../../types';
+import { useI18n } from '../../useI18n';
+import { AUDIT_ACTION_OPTIONS, auditActionLabel } from './auditActions';
 
 export default function AdminAuditPage() {
   const { t, locale } = useI18n();
-  const [input, setInput] = useState('');
-  const [action, setAction] = useState('');
+  const [action, setAction] = useState<string>();
+  const [actorInput, setActorInput] = useState('');
+  const [actor, setActor] = useState('');
+  const [targetInput, setTargetInput] = useState('');
+  const [target, setTarget] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
-  const state = useAsync(() => adminApi.audit({ page, pageSize, action: action || undefined }), [page, pageSize, action]);
+  const state = useAsync(
+    () => adminApi.audit({
+      page,
+      pageSize,
+      action,
+      actorUserId: actor || undefined,
+      targetId: target || undefined,
+    }),
+    [page, pageSize, action, actor, target],
+  );
+
   return <><PageHeader title={t('admin.audit')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
-    <Card className="surface table-card" title={<Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('audit.action')} value={input} onChange={(event) => setInput(event.target.value)} onSearch={() => setAction(input.trim())} />}>
+    <Card className="surface table-card" title={<Space className="table-toolbar" wrap>
+      <Select
+        allowClear
+        showSearch
+        optionFilterProp="label"
+        placeholder={t('audit.allActions')}
+        value={action}
+        onChange={(value) => { setAction(value); setPage(1); }}
+        style={{ width: 260 }}
+        options={AUDIT_ACTION_OPTIONS.map((code) => {
+          const key = auditActionLabel(code);
+          return { value: code, label: key ? t(key) : code };
+        })}
+      />
+      <Input.Search
+        className="table-toolbar-search"
+        allowClear
+        prefix={<SearchOutlined />}
+        placeholder={t('audit.searchActor')}
+        value={actorInput}
+        onChange={(event) => setActorInput(event.target.value)}
+        onSearch={() => { setActor(actorInput.trim()); setPage(1); }}
+      />
+      <Input.Search
+        className="table-toolbar-search"
+        allowClear
+        prefix={<SearchOutlined />}
+        placeholder={t('audit.searchTarget')}
+        value={targetInput}
+        onChange={(event) => setTargetInput(event.target.value)}
+        onSearch={() => { setTarget(targetInput.trim()); setPage(1); }}
+      />
+    </Space>}>
       <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-        <Table<AuditEvent> rowKey="auditEventId" dataSource={state.data?.items ?? []} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }} scroll={{ x: 1050 }} expandable={{ expandedRowRender: (row) => <pre className="json-preview">{JSON.stringify({ before: row.before, after: row.after, details: row.details, reason: row.reason, requestId: row.requestId, mutationId: row.mutationId }, null, 2)}</pre> }} columns={[
-          { title: t('common.time'), dataIndex: 'occurredAt', width: 190, render: (value: string) => new Date(value).toLocaleString(locale) },
-          { title: t('audit.action'), dataIndex: 'action', width: 260, render: (value: string) => <Tag>{value}</Tag> },
-          { title: t('audit.actor'), dataIndex: 'actorUserId', ellipsis: true },
-          { title: t('audit.target'), dataIndex: 'targetId', ellipsis: true, render: (value: string | null, row) => value ?? row.sessionId ?? '—' },
-        ]} />
+        <Table<AuditEvent>
+          rowKey="auditEventId"
+          dataSource={state.data?.items ?? []}
+          pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }}
+          scroll={{ x: 1050 }}
+          expandable={{
+            expandedRowRender: (row) => (
+              <div>
+                <Descriptions column={1} size="small" items={[
+                  { key: 'reason', label: t('admin.reason'), children: row.reason ?? '—' },
+                  {
+                    key: 'request',
+                    label: t('audit.requestId'),
+                    children: row.requestId
+                      ? <Typography.Text code copyable>{row.requestId}</Typography.Text>
+                      : '—',
+                  },
+                  {
+                    key: 'mutation',
+                    label: t('audit.mutationId'),
+                    children: row.mutationId
+                      ? <Typography.Text code copyable>{row.mutationId}</Typography.Text>
+                      : '—',
+                  },
+                ]} />
+                {(row.before || row.after || row.details) && (
+                  <Collapse
+                    ghost
+                    items={[{
+                      key: 'raw',
+                      label: t('audit.rawDetail'),
+                      children: <pre className="json-preview">{JSON.stringify({ before: row.before, after: row.after, details: row.details }, null, 2)}</pre>,
+                    }]}
+                  />
+                )}
+              </div>
+            ),
+          }}
+          columns={[
+            { title: t('common.time'), dataIndex: 'occurredAt', width: 190, render: (value: string) => new Date(value).toLocaleString(locale) },
+            {
+              title: t('audit.action'),
+              dataIndex: 'action',
+              width: 260,
+              render: (value: string) => {
+                const key = auditActionLabel(value);
+                return key
+                  ? <Tag title={value}>{t(key)}</Tag>
+                  : <Tag title={value}>{value}</Tag>;
+              },
+            },
+            { title: t('audit.actor'), dataIndex: 'actorUserId', ellipsis: true },
+            { title: t('audit.target'), dataIndex: 'targetId', ellipsis: true, render: (value: string | null, row) => value ?? row.sessionId ?? '—' },
+          ]}
+        />
       </AsyncContent>
     </Card>
   </>;
