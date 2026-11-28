@@ -5,12 +5,12 @@ import { consumePublicLink } from './link';
 import { translate, type Locale, type MessageKey } from './i18n';
 import { formatLogTime } from './time';
 import type { ArchiveDirectory, ArchiveSessionDetail, FatalReason, LivePhase, PublicArchiveLog, PublicLog } from './types';
+import { useOfficialSiteUrl } from './useOfficialSiteUrl';
 import { usePublicLiveshare } from './usePublicLiveshare';
 
 type Theme = 'system' | 'light' | 'dark';
 
 const PAGE_SIZE = 50;
-const OFFICIAL_SITE_URL = 'https://crl.mazha0309.com/';
 const REPOSITORY_URL = 'https://github.com/Mazha0309/CallsignRollLogServer';
 
 function storedPreference<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
@@ -129,16 +129,21 @@ function Value({ children }: { children: string | null | undefined }) {
   return <>{children || '—'}</>;
 }
 
-function ProjectNote({ t }: {
+function ProjectNote({ officialSiteUrl, t }: {
+  officialSiteUrl: string;
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
 }) {
   return (
     <p className="project-note">
       {t('footerProject')}{' '}
-      <a href={OFFICIAL_SITE_URL} target="_blank" rel="noreferrer">
-        {t('footerWebsite')}
-      </a>
-      {t('footerOr')}
+      {officialSiteUrl && (
+        <>
+          <a href={officialSiteUrl} target="_blank" rel="noreferrer">
+            {t('footerWebsite')}
+          </a>
+          {t('footerOr')}
+        </>
+      )}
       <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
         {t('footerRepository')}
       </a>
@@ -146,25 +151,27 @@ function ProjectNote({ t }: {
   );
 }
 
-function SiteFooter({ t }: {
+function SiteFooter({ officialSiteUrl, t }: {
+  officialSiteUrl: string;
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
 }) {
   return (
     <footer className="site-footer">
       <p>{t('footer')}</p>
-      <ProjectNote t={t} />
+      <ProjectNote officialSiteUrl={officialSiteUrl} t={t} />
       <p className="copyright">{t('footerCopyright')}</p>
     </footer>
   );
 }
 
-function ArchiveFooter({ t }: {
+function ArchiveFooter({ officialSiteUrl, t }: {
+  officialSiteUrl: string;
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
 }) {
   return (
     <footer className="site-footer">
       <p>{t('archiveFooter')}</p>
-      <ProjectNote t={t} />
+      <ProjectNote officialSiteUrl={officialSiteUrl} t={t} />
       <p className="copyright">{t('footerCopyright')}</p>
     </footer>
   );
@@ -244,6 +251,7 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const deferredQuery = useDeferredValue(query);
   const t = (key: MessageKey, values?: Record<string, string | number>) => translate(locale, key, values);
+  const officialSiteUrl = useOfficialSiteUrl();
 
   const setLocale = (nextLocale: Locale) => {
     setLocaleState(nextLocale);
@@ -298,10 +306,10 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
     </header>
   );
   if (unavailable) {
-    return <div className="app-shell">{shellHeader}<main className="center-state"><div className="state-symbol" aria-hidden="true">×</div><h1>{t('archiveUnavailable')}</h1></main><ArchiveFooter t={t} /></div>;
+    return <div className="app-shell">{shellHeader}<main className="center-state"><div className="state-symbol" aria-hidden="true">×</div><h1>{t('archiveUnavailable')}</h1></main><ArchiveFooter officialSiteUrl={officialSiteUrl} t={t} /></div>;
   }
   if (!archive) {
-    return <div className="app-shell">{shellHeader}<main className="center-state" aria-live="polite"><h1>{t('archiveStatic')}</h1></main><ArchiveFooter t={t} /></div>;
+    return <div className="app-shell">{shellHeader}<main className="center-state" aria-live="polite"><h1>{t('archiveStatic')}</h1></main><ArchiveFooter officialSiteUrl={officialSiteUrl} t={t} /></div>;
   }
   if (route.kind === 'list') {
     const directory = archive as ArchiveDirectory;
@@ -315,7 +323,7 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
             </ArchiveSessionLink>
           )) : <div className="empty-history">{t('noRecords')}</div>}
         </section>
-      </main><ArchiveFooter t={t} /></div>
+      </main><ArchiveFooter officialSiteUrl={officialSiteUrl} t={t} /></div>
     );
   }
 
@@ -328,7 +336,7 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
         {visibleLogs.length ? <><div className="desktop-table"><table><thead><tr><th>{t('number')}</th><th>{t('time')}</th><th>{t('controller')}</th><th>{t('callsign')}</th><th>{t('rstSent')}</th><th>{t('rstReceived')}</th><th>{t('qth')}</th><th>{t('device')}</th><th>{t('power')}</th><th>{t('antenna')}</th><th>{t('height')}</th><th>{t('remarks')}</th></tr></thead><tbody>{visibleLogs.map((log) => <tr key={log.ordinal}><td className="ordinal-cell">#{log.ordinal}</td><td><time dateTime={log.time}>{formatLogTime(log.time, locale)}</time></td><td>{log.controller}</td><td className="callsign-cell">{log.callsign}</td><td>{log.rstSent || '—'}</td><td>{log.rstRcvd || '—'}</td><td><Value>{log.qth}</Value></td><td><Value>{log.device}</Value></td><td><Value>{log.power}</Value></td><td><Value>{log.antenna}</Value></td><td><Value>{log.height}</Value></td><td className="remarks-cell"><Value>{log.remarks}</Value></td></tr>)}</tbody></table></div><div className="mobile-cards">{visibleLogs.map((log) => <LogCard key={log.ordinal} log={log} ordinal={log.ordinal} locale={locale} t={t} />)}</div></> : <div className="empty-history">{sessionDetail.logs.length ? t('noSearchResults') : t('noRecords')}</div>}
         {filtered.length > PAGE_SIZE && <nav className="pagination" aria-label={t('history')}><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>{t('previousPage')}</button><span>{t('pageStatus', { page, pages, count: filtered.length })}</span><button type="button" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>{t('nextPage')}</button></nav>}
       </section>
-    </main><ArchiveFooter t={t} /></div>
+    </main><ArchiveFooter officialSiteUrl={officialSiteUrl} t={t} /></div>
   );
 }
 
@@ -342,6 +350,7 @@ function LiveShareApp() {
   const [publicLink] = useState(consumePublicLink);
   const deferredQuery = useDeferredValue(query);
   const { state, retryNow } = usePublicLiveshare(publicLink);
+  const officialSiteUrl = useOfficialSiteUrl();
   const t = (key: MessageKey, values?: Record<string, string | number>) => (
     translate(locale, key, values)
   );
@@ -404,7 +413,7 @@ function LiveShareApp() {
       />
     </header>
   );
-  const shellFooter = <SiteFooter t={t} />;
+  const shellFooter = <SiteFooter officialSiteUrl={officialSiteUrl} t={t} />;
 
   if (state.phase === 'fatal') {
     return <div className="app-shell">{shellHeader}<FatalView reason={state.fatalReason ?? 'unavailable'} t={t} />{shellFooter}</div>;

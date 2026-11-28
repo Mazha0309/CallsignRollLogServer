@@ -1,5 +1,5 @@
 import dotenv from 'dotenv';
-import { validateWebClientUrl } from './client-link';
+import { validateOfficialSiteUrl, validateWebClientUrl } from './client-link';
 
 dotenv.config();
 
@@ -20,6 +20,7 @@ export interface AppConfig {
   environment: string;
   containerMode?: boolean;
   webClientUrl?: string;
+  officialSiteUrl?: string;
   llmProvider: 'disabled' | 'openai-responses' | 'openai-chat' | 'anthropic';
   llmBaseUrl: string;
   llmModel: string;
@@ -104,6 +105,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     environment: env.NODE_ENV?.trim() || 'development',
     containerMode: parseBoolean(env.CONTAINER_MODE, false),
     webClientUrl: validateWebClientUrl(env.WEB_CLIENT_URL ?? ''),
+    officialSiteUrl: validateOfficialSiteUrl(env.OFFICIAL_SITE_URL ?? ''),
     llmProvider: parseLlmProvider(env.LLM_PROVIDER),
     llmBaseUrl: env.LLM_BASE_URL?.trim() || '',
     llmModel: env.LLM_MODEL?.trim() || '',

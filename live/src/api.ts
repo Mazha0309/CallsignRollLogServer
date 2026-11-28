@@ -142,6 +142,7 @@ export async function getServerInfo(signal: AbortSignal): Promise<{
   protocolMin: number;
   protocolMax: number;
   features: string[];
+  officialSiteUrl: string;
 }> {
   const body = await requestJson('/api/v1/server-info', { method: 'GET' }, signal);
   if (!Number.isInteger(body.protocolMin) || !Number.isInteger(body.protocolMax)) {
@@ -154,7 +155,19 @@ export async function getServerInfo(signal: AbortSignal): Promise<{
     protocolMin: Number(body.protocolMin),
     protocolMax: Number(body.protocolMax),
     features: body.features as string[],
+    officialSiteUrl: safeOfficialSiteUrl(body.officialSiteUrl),
   };
+}
+
+/** Older servers omit the field; a malformed or non-HTTP value must never become an href. */
+function safeOfficialSiteUrl(value: unknown): string {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) return '';
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 export async function exchangePublicShare(

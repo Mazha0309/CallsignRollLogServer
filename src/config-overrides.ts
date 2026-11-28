@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { AppConfig } from './config';
-import { validateWebClientUrl } from './client-link';
+import { validateOfficialSiteUrl, validateWebClientUrl } from './client-link';
 
 const baseConfigs = new WeakMap<AppConfig, AppConfig>();
 
@@ -35,6 +35,9 @@ export function applyStoredConfigOverrides(
     switch (row.key) {
       case 'webClientUrl':
         value.webClientUrl = validateWebClientUrl(parsed);
+        break;
+      case 'officialSiteUrl':
+        value.officialSiteUrl = validateOfficialSiteUrl(parsed);
         break;
       case 'corsOrigins':
         if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== 'string')) {

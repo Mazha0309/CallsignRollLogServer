@@ -79,6 +79,7 @@ export function createServerInfoRouter(dependencies: ServerInfoDependencies = {}
         serverInstanceId: row.instance_id,
         serverVersion: SERVER_VERSION,
         webClientUrl: runtimeConfig.webClientUrl ?? '',
+        officialSiteUrl: runtimeConfig.officialSiteUrl ?? '',
         protocolMin: 1,
         protocolMax: 1,
         features,

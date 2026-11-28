@@ -1374,6 +1374,7 @@ describe('v1 administrator governance API', { concurrency: false }, () => {
           accessTokenTtlSeconds: 234,
           corsOrigins: ['https://radio.example'],
           webClientUrl: 'https://client.example/',
+          officialSiteUrl: 'https://radio.example.org/',
         },
         reason: 'Other operational overrides remain configurable',
       },
@@ -1381,7 +1382,9 @@ describe('v1 administrator governance API', { concurrency: false }, () => {
     assert.equal(accepted.status, 200, accepted.text);
     assert.equal(accepted.body.effective.accessTokenTtlSeconds, 234);
     assert.equal(runtimeConfig.webClientUrl, 'https://client.example/');
+    assert.equal(runtimeConfig.officialSiteUrl, 'https://radio.example.org/');
     assert.equal((await request('/api/v1/server-info')).body.webClientUrl, 'https://client.example/');
+    assert.equal((await request('/api/v1/server-info')).body.officialSiteUrl, 'https://radio.example.org/');
     assert.deepEqual(accepted.body.effective.corsOrigins, ['https://radio.example']);
     assert.equal(runtimeConfig.accessTokenTtlSeconds, 234);
     assert.deepEqual(runtimeConfig.corsOrigins, ['https://radio.example']);
@@ -1389,6 +1392,7 @@ describe('v1 administrator governance API', { concurrency: false }, () => {
       accessTokenTtlSeconds: 234,
       corsOrigins: ['https://radio.example'],
       webClientUrl: 'https://client.example/',
+      officialSiteUrl: 'https://radio.example.org/',
     });
 
     const clear = await request('/api/v1/admin/operational-settings', {
@@ -1400,6 +1404,7 @@ describe('v1 administrator governance API', { concurrency: false }, () => {
           accessTokenTtlSeconds: null,
           corsOrigins: null,
           webClientUrl: null,
+          officialSiteUrl: null,
         },
         reason: 'Restore the container test baseline',
       },
@@ -1408,6 +1413,7 @@ describe('v1 administrator governance API', { concurrency: false }, () => {
     assert.deepEqual(clear.body.overrides, {});
     assert.equal(runtimeConfig.accessTokenTtlSeconds, 300);
     assert.deepEqual(runtimeConfig.corsOrigins, []);
+    assert.equal(runtimeConfig.officialSiteUrl, '');
   });
 
   test('a failed settings audit leaves both persisted and live configuration unchanged', async () => {

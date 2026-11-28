@@ -9,6 +9,7 @@ import { useI18n } from '../../useI18n';
 
 interface OperationalForm {
   webClientUrl: string;
+  officialSiteUrl: string;
   corsOrigins: string;
   accessTokenTtlSeconds: number;
   refreshTokenTtlSeconds: number;
@@ -38,6 +39,7 @@ export default function AdminSettingsPage() {
   const effective = operational.data?.desired ?? {};
   const initial: OperationalForm = {
     webClientUrl: String(effective.webClientUrl ?? ''),
+    officialSiteUrl: String(effective.officialSiteUrl ?? ''),
     corsOrigins: Array.isArray(effective.corsOrigins) ? effective.corsOrigins.join('\n') : '',
     accessTokenTtlSeconds: Number(effective.accessTokenTtlSeconds ?? 900),
     refreshTokenTtlSeconds: Number(effective.refreshTokenTtlSeconds ?? 2_592_000),
@@ -102,6 +104,9 @@ export default function AdminSettingsPage() {
           {operational.data && <Form<OperationalForm> layout="vertical" initialValues={initial} onFinish={setPending}>
             <Form.Item name="webClientUrl" label={t('connect.clientUrl')} extra={t('connect.clientUrlHint')}>
               <Input placeholder="https://log.example.com/" />
+            </Form.Item>
+            <Form.Item name="officialSiteUrl" label={t('connect.officialSiteUrl')} extra={t('connect.officialSiteUrlHint')}>
+              <Input placeholder="https://radio.example.org/" />
             </Form.Item>
             {operational.data.restartRequired && <Alert type="warning" showIcon message={t('settings.restartRequired', { keys: operational.data.restartRequiredKeys.join(', ') })} style={{ marginBottom: 16 }} />}
             <Form.Item name="corsOrigins" label="CORS origins"><Input.TextArea rows={3} placeholder="https://example.com" /></Form.Item>

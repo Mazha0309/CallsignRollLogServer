@@ -1366,6 +1366,20 @@ CREATE TABLE server_config_overrides (
 );
 `;
 
+const OFFICIAL_SITE_SERVER_CONFIG_OVERRIDES_SQL = `
+CREATE TABLE server_config_overrides (
+  key TEXT PRIMARY KEY CHECK (key IN (
+    'corsOrigins', 'accessTokenTtlSeconds', 'refreshTokenTtlSeconds',
+    'rateLimitEnabled', 'port', 'trustProxy', 'jsonBodyLimit',
+    'llmProvider', 'llmBaseUrl', 'llmModel', 'llmTimeoutSeconds',
+    'webClientUrl', 'officialSiteUrl'
+  )),
+  value_json TEXT NOT NULL CHECK (json_valid(value_json)),
+  updated_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  updated_at TEXT NOT NULL
+);
+`;
+
 function widenServerConfigOverridesForLlm(db: Database.Database): void {
   const definition = db.prepare(`
     SELECT sql FROM sqlite_master
@@ -2415,6 +2429,26 @@ const migrations: readonly Migration[] = [
         'share_dictionary',
         'INTEGER NOT NULL DEFAULT 0 CHECK (share_dictionary IN (0,1))',
       );
+    },
+  },
+  {
+    version: 35,
+    name: 'official_site_url_override',
+    checksum: checksum('35', 'official_site_url_override', 'official-site-url-override:v1'),
+    up(db) {
+      const definition = db.prepare(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'server_config_overrides'",
+      ).pluck().get() as string | undefined;
+      if (!definition) {
+        throw new Error('server_config_overrides is required before migration v35');
+      }
+      if (definition.includes("'officialSiteUrl'")) return;
+      db.exec(`ALTER TABLE server_config_overrides RENAME TO server_config_overrides_v34;
+        ${OFFICIAL_SITE_SERVER_CONFIG_OVERRIDES_SQL}
+        INSERT INTO server_config_overrides (key, value_json, updated_by, updated_at)
+        SELECT key, value_json, updated_by, updated_at
+        FROM server_config_overrides_v34;
+        DROP TABLE server_config_overrides_v34;`);
     },
   },
 ];
