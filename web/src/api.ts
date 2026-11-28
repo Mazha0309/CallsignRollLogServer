@@ -113,12 +113,12 @@ function assertRequestAccount(config: AuthScopedRequest): void {
 }
 
 function normalizeError(error: unknown): ApiError {
-  if (error instanceof ApiError) return error;
+  if (error instanceof ApiError) return trackElevation(error);
   if (axios.isAxiosError(error)) {
     const body = error.response?.data as ErrorEnvelope | undefined;
     const serverError = body?.error;
     const mutationError = body?.result;
-    return new ApiError(
+    return trackElevation(new ApiError(
       error.response?.status ?? 0,
       serverError?.code ?? mutationError?.code ?? body?.code ?? (error.code === 'ECONNABORTED' ? 'TIMEOUT' : 'NETWORK_ERROR'),
       serverError?.message ?? mutationError?.message ?? body?.message ?? error.message,
@@ -126,9 +126,16 @@ function normalizeError(error: unknown): ApiError {
         currentVersion: mutationError.currentVersion,
         currentEntity: mutationError.currentEntity,
       } : undefined),
-    );
+    ));
   }
-  return new ApiError(0, 'UNKNOWN_ERROR', error instanceof Error ? error.message : 'Unknown error');
+  return trackElevation(new ApiError(0, 'UNKNOWN_ERROR', error instanceof Error ? error.message : 'Unknown error'));
+}
+
+function trackElevation(error: ApiError): ApiError {
+  if (error.code === 'ADMIN_ELEVATION_REQUIRED' || error.code === 'ADMIN_ELEVATION_INVALID') {
+    adminElevation = null;
+  }
+  return error;
 }
 
 async function normalizeResponseError(error: unknown): Promise<ApiError> {
@@ -136,17 +143,24 @@ async function normalizeResponseError(error: unknown): Promise<ApiError> {
     try {
       const body = JSON.parse(await error.response.data.text()) as ErrorEnvelope;
       const serverError = body.error;
-      return new ApiError(
+      return trackElevation(new ApiError(
         error.response.status,
         serverError?.code ?? body.code ?? 'REQUEST_FAILED',
         serverError?.message ?? body.message ?? error.message,
         serverError?.details,
-      );
+      ));
     } catch (parseError) {
       if (parseError instanceof ApiError) return parseError;
     }
   }
   return normalizeError(error);
+}
+
+/** Seconds left on the in-memory administrator elevation, or 0. */
+export function adminElevationRemainingSeconds(): number {
+  if (!adminElevation) return 0;
+  const remaining = Math.ceil((adminElevation.expiresAt - Date.now()) / 1_000);
+  return remaining > 0 ? remaining : 0;
 }
 
 function publishAuth(session: AuthSession | null, newContext = false) {
@@ -629,10 +643,15 @@ export interface RecoveryResult {
   copiedMemberCount: number;
 }
 
+export interface ConfigSourceMap {
+  [key: string]: 'override' | 'environment' | 'default';
+}
+
 export interface OperationalSettings {
   effective: Record<string, unknown>;
   desired: Record<string, unknown>;
   overrides: Record<string, unknown>;
+  sources?: ConfigSourceMap;
   restartRequired: boolean;
   restartRequiredKeys: string[];
   readOnly: Record<string, unknown>;
