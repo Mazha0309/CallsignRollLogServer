@@ -4,6 +4,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
+import { UnsavedChangesProvider } from './components/UnsavedChangesProvider';
 import { PreferencesProvider, usePreferences } from './PreferencesContext';
 import { useI18n } from './useI18n';
 
@@ -111,7 +112,7 @@ function ThemedApp() {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: { colorPrimary: '#1677ff', borderRadius: 8, fontSize: 14 },
     components: { Layout: { bodyBg: 'var(--app-bg)', headerBg: 'var(--app-elevated)', siderBg: 'var(--app-elevated)' }, Menu: { itemBorderRadius: 7 } },
-  }}><AntApp><AuthProvider><AppRoutes /></AuthProvider></AntApp></ConfigProvider>;
+  }}><AntApp><AuthProvider><UnsavedChangesProvider><AppRoutes /></UnsavedChangesProvider></AuthProvider></AntApp></ConfigProvider>;
 }
 
 export default function App() {

@@ -19,6 +19,7 @@ import { Avatar, Button, Drawer, Dropdown, Layout, Menu, Space, Tooltip, type Me
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { usePreferences } from '../PreferencesContext';
 import { useI18n } from '../useI18n';
 
@@ -59,6 +60,7 @@ export function AppShell({ admin = false }: { admin?: boolean }) {
   const { user, logout } = useAuth();
   const { dark } = usePreferences();
   const { t } = useI18n();
+  const { requestLeave } = useUnsavedChanges();
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('olt.web.sidebar-collapsed') === 'true');
@@ -91,7 +93,8 @@ export function AppShell({ admin = false }: { admin?: boolean }) {
   const selected = location.pathname === '/admin' || location.pathname === '/app' ? location.pathname
     : [...(items ?? [])].filter((item): item is Exclude<NonNullable<MenuProps['items']>[number], null> & { key: string } => Boolean(item && 'key' in item && typeof item.key === 'string'))
       .map((item) => item.key).filter((key) => location.pathname.startsWith(key)).sort((a, b) => b.length - a.length)[0];
-  const selectMenuItem: MenuProps['onClick'] = ({ key }) => {
+  const selectMenuItem: MenuProps['onClick'] = async ({ key }) => {
+    if (key !== location.pathname && !(await requestLeave())) return;
     navigate(key);
     setDrawerOpen(false);
   };
