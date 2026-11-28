@@ -209,7 +209,7 @@ async function requestRefreshWithOneRotationRetry(generation: number): Promise<A
 
 function requestRefreshAcrossTabs(generation: number): Promise<AuthSession> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request('openlogtool.web.refresh', () => requestRefreshWithOneRotationRetry(generation));
+    return navigator.locks.request('callsign-roll-log.web.refresh', () => requestRefreshWithOneRotationRetry(generation));
   }
   return requestRefreshWithOneRotationRetry(generation);
 }
@@ -351,7 +351,7 @@ export const accountApi = {
   downloadPersonalSnapshot: () => unwrap(api.get<{ personalSnapshot: PersonalSnapshotDownload }>('/account/personal-snapshot/download')),
   exportPersonalSnapshotSessionDatabaseV7: (sessionId: string) => downloadGetFile(
     `/account/personal-snapshot/sessions/${encodeURIComponent(sessionId)}/database-backup-v7`,
-    `openlogtool-session-${sessionId}-v7.json`,
+    `callsign-roll-log-session-${sessionId}-v7.json`,
   ),
   personalSession: (sessionId: string) =>
     unwrap(api.get<PersonalSessionDetails>(`/account/personal-snapshot/sessions/${encodeURIComponent(sessionId)}`)),
@@ -760,7 +760,7 @@ export const adminApi = {
     unwrap(api.get<Page<LogRecord>>(`/admin/personal-snapshots/${encodeURIComponent(userId)}/sessions/${encodeURIComponent(sessionId)}/logs`, { params, headers: { 'X-Admin-Access-Id': accessId } })),
   exportPersonalSnapshotSessionDatabaseV7: (userId: string, sessionId: string) => downloadGetFile(
     `/admin/personal-snapshots/${encodeURIComponent(userId)}/sessions/${encodeURIComponent(sessionId)}/database-backup-v7`,
-    `openlogtool-session-${sessionId}-v7.json`,
+    `callsign-roll-log-session-${sessionId}-v7.json`,
     { 'X-Admin-Access-Id': crypto.randomUUID() },
   ),
   personalDictionarySnapshots: (params: { page: number; pageSize: number; q?: string }) =>
@@ -821,14 +821,14 @@ export const adminApi = {
     unwrap(api.delete<LlmCredentialStatus>('/admin/llm-credential', { data: { reason } })),
   exportSession: (sessionId: string, format: 'csv' | 'json', includeDeleted: boolean, reason: string) =>
     downloadAdminFile(`/admin/sessions/${encodeURIComponent(sessionId)}/export`, { format, includeDeleted, reason }, `session.${format}`),
-  downloadBackup: (reason: string) => downloadAdminFile('/admin/database-backup', { reason }, 'openlogtool.db'),
+  downloadBackup: (reason: string) => downloadAdminFile('/admin/database-backup', { reason }, 'callsign-roll-log.db'),
   recoveryStatus: () => unwrap(api.get<DatabaseRecoveryStatus>('/admin/database-recovery')),
   previewRestore: (file: File) => unwrap(api.post<DatabaseRestorePreview>('/admin/database-recovery/preview', file,
     { headers: { 'Content-Type': 'application/octet-stream' }, timeout: 180_000 })),
   confirmRestore: (preview: DatabaseRestorePreview, reason: string, confirmation: string, mutationId: string) =>
     unwrap(api.post('/admin/database-recovery/confirm', { id: preview.id, sha256: preview.sha256, reason, confirmation },
       { headers: { 'Idempotency-Key': mutationId } })),
-  downloadSafetyBackup: (reason: string) => downloadAdminFile('/admin/database-recovery/safety-backup', { reason }, 'openlogtool-before-restore.sqlite3'),
+  downloadSafetyBackup: (reason: string) => downloadAdminFile('/admin/database-recovery/safety-backup', { reason }, 'callsign-roll-log-before-restore.sqlite3'),
   audit: (params: { page: number; pageSize: number; action?: string; actorUserId?: string; targetId?: string }) =>
     unwrap(api.get<Page<AuditEvent>>('/admin/governance-audit-events', { params })),
   metrics: () => unwrap(api.get<CollaborationMetrics>('/admin/collaboration-metrics')),

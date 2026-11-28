@@ -111,5 +111,5 @@ export function clientSessionDatabaseBackupV7Filename(
   recordRevision: number,
 ): string {
   const fileSafeSessionId = sessionId.replace(/[^A-Za-z0-9._-]+/g, '-');
-  return `openlogtool-session-${fileSafeSessionId}-r${recordRevision}-v7.json`;
+  return `callsign-roll-log-session-${fileSafeSessionId}-r${recordRevision}-v7.json`;
 }

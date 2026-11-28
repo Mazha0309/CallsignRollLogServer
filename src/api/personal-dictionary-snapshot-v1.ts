@@ -319,7 +319,7 @@ export function createPersonalDictionarySnapshotV1Router(
       setRevisionEtag(res, row.revision);
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="openlogtool-personal-dictionaries-r${row.revision}.json"`,
+        `attachment; filename="callsign-roll-log-personal-dictionaries-r${row.revision}.json"`,
       );
       res.json({
         personalDictionarySnapshot: {

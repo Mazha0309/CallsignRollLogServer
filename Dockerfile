@@ -15,17 +15,17 @@ ENV MAKEFLAGS="-j1" \
 # again for the Web portal and Live Share application.
 WORKDIR /build/server
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,id=openlogtool-npm-cache,target=/root/.npm,sharing=locked \
+RUN --mount=type=cache,id=callsign-roll-log-npm-cache,target=/root/.npm,sharing=locked \
     npm ci --prefer-offline
 
 WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
-RUN --mount=type=cache,id=openlogtool-npm-cache,target=/root/.npm,sharing=locked \
+RUN --mount=type=cache,id=callsign-roll-log-npm-cache,target=/root/.npm,sharing=locked \
     npm ci --prefer-offline
 
 WORKDIR /build/live
 COPY live/package.json live/package-lock.json ./
-RUN --mount=type=cache,id=openlogtool-npm-cache,target=/root/.npm,sharing=locked \
+RUN --mount=type=cache,id=callsign-roll-log-npm-cache,target=/root/.npm,sharing=locked \
     npm ci --prefer-offline
 
 # Build sequentially to keep peak memory predictable on low-resource servers.

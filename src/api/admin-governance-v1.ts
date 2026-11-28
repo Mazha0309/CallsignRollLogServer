@@ -2445,7 +2445,7 @@ export function createAdminGovernanceV1Router(
       temporaryDirectory = undefined;
       res.download(
         backupPath,
-        `openlogtool-${new Date().toISOString().replace(/[:.]/g, '-')}.db`,
+        `callsign-roll-log-${new Date().toISOString().replace(/[:.]/g, '-')}.db`,
         async (error) => {
           backupsInProgress.delete(db);
           await rm(directory, { recursive: true, force: true });

@@ -559,7 +559,7 @@ describe('administrator personal cloud snapshot read API', { concurrency: false 
     assert.equal(result.headers.get('x-personal-snapshot-session-id'), 'session-a');
     assert.match(
       result.headers.get('content-disposition') ?? '',
-      /openlogtool-session-session-a-r1-v7\.json/,
+      /callsign-roll-log-session-session-a-r1-v7\.json/,
     );
     exactKeys(result.body, [
       'version',

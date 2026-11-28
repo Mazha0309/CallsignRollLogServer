@@ -1,5 +1,5 @@
 {
-  "name": "openlogtool-server",
+  "name": "callsign-roll-log-server",
   "version": "0.14.0",
   "private": true,
   "license": "AGPL-3.0-only",

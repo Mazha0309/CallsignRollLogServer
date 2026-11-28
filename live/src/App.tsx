@@ -277,12 +277,12 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   }, [route]);
   useEffect(() => {
     if (!archive) {
-      document.title = 'OpenLogTool Archive';
+      document.title = 'Callsign Roll Log Archive';
       return;
     }
     document.title = `${route.kind === 'list'
       ? (archive as ArchiveDirectory).title
-      : (archive as ArchiveSessionDetail).session.title} · OpenLogTool Archive`;
+      : (archive as ArchiveSessionDetail).session.title} · Callsign Roll Log Archive`;
   }, [archive, route.kind]);
   const detail = route.kind === 'session' && archive ? archive as ArchiveSessionDetail : null;
   const normalizedQuery = deferredQuery.trim().toLocaleUpperCase(locale);
@@ -299,7 +299,7 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   const shellHeader = (
     <header className="site-header">
       <div className="brand" aria-label={t('brand')}>
-        <img className="brand-mark" src="/live/openlogtool-logo.png" alt="" />
+        <img className="brand-mark" src="/live/callsign-roll-log-logo.png" alt="" />
         <span><strong>{t('brand')}</strong><small>{t('publicArchive')}</small></span>
       </div>
       <HeaderControls locale={locale} setLocale={setLocale} theme={theme} setTheme={setTheme} t={t} />
@@ -371,8 +371,8 @@ function LiveShareApp() {
 
   useEffect(() => {
     document.title = state.session?.title
-      ? `${state.session.title} · OpenLogTool Live`
-      : 'OpenLogTool Live';
+      ? `${state.session.title} · Callsign Roll Log Live`
+      : 'Callsign Roll Log Live';
   }, [state.session?.title]);
 
   const chronological = useMemo(() => [...state.logs].sort((left, right) => (
@@ -401,7 +401,7 @@ function LiveShareApp() {
   const shellHeader = (
     <header className="site-header">
       <div className="brand" aria-label={t('brand')}>
-        <img className="brand-mark" src="/live/openlogtool-logo.png" alt="" />
+        <img className="brand-mark" src="/live/callsign-roll-log-logo.png" alt="" />
         <span><strong>{t('brand')}</strong><small>{t('publicLive')}</small></span>
       </div>
       <HeaderControls
