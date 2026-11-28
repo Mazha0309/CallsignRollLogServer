@@ -7,7 +7,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Space,
   Switch,
@@ -18,7 +17,8 @@ import {
 } from 'antd';
 import type { FormInstance } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ApiError, adminApi, adminElevationRemainingSeconds } from '../../api';
+import { adminApi } from '../../api';
+import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
 import { PageHeader } from '../../components/PageHeader';
 import { useUnsavedChanges } from '../../components/UnsavedChangesProvider';
@@ -68,14 +68,6 @@ const SOURCE_COLORS: Record<string, string> = {
   environment: 'gold',
   default: 'default',
 };
-const KNOWN_ERRORS: Record<string, TranslationKey> = {
-  VALIDATION_FAILED: 'error.VALIDATION_FAILED',
-  ADMIN_ELEVATION_REQUIRED: 'error.ADMIN_ELEVATION_REQUIRED',
-  ADMIN_ELEVATION_INVALID: 'error.ADMIN_ELEVATION_INVALID',
-  NETWORK_ERROR: 'error.NETWORK_ERROR',
-  FORBIDDEN: 'error.FORBIDDEN',
-  NOT_FOUND: 'error.NOT_FOUND',
-};
 
 type Pending =
   | { kind: 'operational'; group: GroupKey; values: OperationalForm }
@@ -99,16 +91,6 @@ function buildUpdates(group: GroupKey, values: OperationalForm): Record<string, 
     }
   }
   return updates;
-}
-
-function errorText(
-  error: unknown,
-  t: (key: TranslationKey, values?: Record<string, string | number>) => string,
-): string {
-  if (!(error instanceof ApiError)) return t('error.default');
-  if (error.code === 'VALIDATION_FAILED') return `${t('error.VALIDATION_FAILED')} ${error.message}`;
-  const key = KNOWN_ERRORS[error.code];
-  return key ? t(key) : `${error.message} (${error.code})`;
 }
 
 function urlRule(message: string) {
@@ -164,9 +146,6 @@ export default function AdminSettingsPage() {
   });
   const [registrationDirty, setRegistrationDirty] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  const [needsPassword, setNeedsPassword] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [reauthForm] = Form.useForm<{ password?: string; reason: string }>();
 
   const anyDirty = Object.values(dirty).some(Boolean) || registrationDirty;
   const dirtyRef = useRef(anyDirty);
@@ -219,9 +198,7 @@ export default function AdminSettingsPage() {
   };
 
   const openPending = (next: Pending) => {
-    setNeedsPassword(adminElevationRemainingSeconds() <= 0);
     setPending(next);
-    reauthForm.resetFields();
   };
 
   const applyGroupValues = (group: GroupKey, values: Record<string, unknown>) => {
@@ -231,60 +208,34 @@ export default function AdminSettingsPage() {
     forms[group].setFieldsValue(next as unknown as Partial<OperationalForm>);
   };
 
-  const submit = async () => {
+  const submit = async ({ reason }: AdminReauthInput) => {
     if (!pending) return;
-    let values: { password?: string; reason: string };
-    try {
-      values = await reauthForm.validateFields();
-    } catch {
-      return;
-    }
-    setSaving(true);
-    try {
-      if (values.password) await adminApi.elevate(values.password);
-      const reason = values.reason.trim();
-      if (pending.kind === 'registration') {
-        await adminApi.updateSettings(pending.enabled, reason);
-        registrationForm.setFieldsValue({ registrationEnabled: pending.enabled });
-        setRegistrationDirty(false);
-        basic.setData({ registrationEnabled: pending.enabled });
-      } else if (pending.kind === 'deleteKey') {
-        await adminApi.removeLlmCredential(reason);
+    if (pending.kind === 'registration') {
+      await adminApi.updateSettings(pending.enabled, reason);
+      registrationForm.setFieldsValue({ registrationEnabled: pending.enabled });
+      setRegistrationDirty(false);
+      basic.setData({ registrationEnabled: pending.enabled });
+    } else if (pending.kind === 'deleteKey') {
+      await adminApi.removeLlmCredential(reason);
+      llmCredential.reload();
+    } else {
+      const result = await adminApi.updateOperationalSettings(buildUpdates(pending.group, pending.values), reason);
+      if (pending.group === 'llm' && pending.values.llmApiKey.trim()) {
+        await adminApi.updateLlmCredential(pending.values.llmApiKey.trim(), reason);
         llmCredential.reload();
-      } else {
-        const result = await adminApi.updateOperationalSettings(buildUpdates(pending.group, pending.values), reason);
-        if (pending.group === 'llm' && pending.values.llmApiKey.trim()) {
-          await adminApi.updateLlmCredential(pending.values.llmApiKey.trim(), reason);
-          llmCredential.reload();
-        }
-        applyGroupValues(pending.group, (result.effective ?? {}) as Record<string, unknown>);
-        operational.setData((previous) => previous ? {
-          ...previous,
-          ...result,
-          sources: result.sources ?? previous.sources,
-        } : previous);
-        setDirty((value) => ({ ...value, [pending.group]: false }));
       }
-      messageApi.success(t('settings.applied'));
-      setPending(null);
-      reauthForm.resetFields();
-    } catch (error) {
-      if (
-        error instanceof ApiError &&
-        (error.code === 'ADMIN_ELEVATION_REQUIRED' || error.code === 'ADMIN_ELEVATION_INVALID')
-      ) {
-        setNeedsPassword(true);
-        messageApi.error(t('settings.elevationExpired'));
-      } else {
-        messageApi.error(errorText(error, t));
-      }
-    } finally {
-      setSaving(false);
+      applyGroupValues(pending.group, (result.effective ?? {}) as Record<string, unknown>);
+      operational.setData((previous) => previous ? {
+        ...previous,
+        ...result,
+        sources: result.sources ?? previous.sources,
+      } : previous);
+      setDirty((value) => ({ ...value, [pending.group]: false }));
     }
+    messageApi.success(t('settings.applied'));
+    setPending(null);
   };
 
-  const remaining = adminElevationRemainingSeconds();
-  const minutes = Math.max(1, Math.ceil(remaining / 60));
   const urlMessage = t('settings.urlInvalid');
 
   const operationalForm = (group: GroupKey, children: ReactNode) => (
@@ -440,42 +391,16 @@ export default function AdminSettingsPage() {
         <Tabs activeKey={activeTab} onChange={(key) => setActiveTab(key as GroupKey)} destroyOnHidden={false} items={tabs} />
       </Card>}
     </AsyncContent>
-    <Modal
+    <AdminReauthModal
       open={Boolean(pending)}
       title={t('admin.reauthenticate')}
       okText={t('common.save')}
-      cancelText={t('common.cancel')}
-      confirmLoading={saving}
-      closable={!saving}
-      maskClosable={!saving}
-      keyboard={!saving}
-      cancelButtonProps={{ disabled: saving }}
-      onOk={() => void submit()}
-      onCancel={() => { setPending(null); reauthForm.resetFields(); }}
+      onCancel={() => setPending(null)}
+      onSubmit={submit}
     >
       {pending?.kind === 'deleteKey' && (
         <Alert type="warning" showIcon message={t('settings.deleteLlmKeyHint')} style={{ marginBottom: 16 }} />
       )}
-      {!needsPassword && (
-        <Alert
-          type="success"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={t('settings.elevationVerified', { minutes })}
-          action={<Button type="link" size="small" onClick={() => setNeedsPassword(true)}>{t('settings.elevationReverify')}</Button>}
-        />
-      )}
-      <Alert type="warning" showIcon message={t('admin.reauthenticateHint')} style={{ marginBottom: 16 }} />
-      <Form form={reauthForm} layout="vertical">
-        {needsPassword && (
-          <Form.Item name="password" label={t('auth.password')} rules={[{ required: true }]}>
-            <Input.Password autoComplete="current-password" />
-          </Form.Item>
-        )}
-        <Form.Item name="reason" label={t('admin.reason')} rules={[{ required: true }, { min: 3 }, { max: 500 }]}>
-          <Input.TextArea rows={3} maxLength={500} showCount />
-        </Form.Item>
-      </Form>
-    </Modal>
+    </AdminReauthModal>
   </>;
 }

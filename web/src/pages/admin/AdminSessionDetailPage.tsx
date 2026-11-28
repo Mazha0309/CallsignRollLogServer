@@ -31,6 +31,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { adminApi, type AdminMember, type AdminSessionDetails, type LogPatch } from '../../api';
+import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
 import { ExcelCorrectionActions } from '../../components/ExcelCorrectionActions';
 import { PageHeader } from '../../components/PageHeader';
@@ -229,31 +230,24 @@ export default function AdminSessionDetailPage() {
   const navigate = useNavigate();
   const state = useAsync(() => adminApi.session(sessionId, accessId), [sessionId, accessId]);
   const [dangerAction, setDangerAction] = useState<DangerAction | null>(null);
-  const [dangerForm] = Form.useForm();
-  const [working, setWorking] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
   const details = state.data;
   const session = details?.session;
-  const executeDanger = async () => {
-    if (!dangerAction || working) return;
-    const { password, reason } = await dangerForm.validateFields();
-    setWorking(true);
+  const executeDanger = async ({ reason }: AdminReauthInput) => {
+    if (!dangerAction) return;
     try {
-      await adminApi.elevate(password);
-      await dangerAction.run(reason.trim());
+      await dangerAction.run(reason);
       messageApi.success(t('settings.applied'));
       setDangerAction(null);
-      dangerForm.resetFields();
     } catch (error) {
-      messageApi.error(adminActionErrorMessage(error, t('error.default')));
       if (adminDangerActionRecovery(error) === 'dismiss-and-reload') {
         setDangerAction(null);
-        dangerForm.resetFields();
         dangerAction.onConflict?.();
         state.reload();
+        return;
       }
+      throw error;
     }
-    finally { setWorking(false); }
   };
   const tabs = details ? [
     { key: 'overview', label: t('nav.overview'), children: <><div className="stat-grid"><Card className="surface"><Statistic title={t('sessions.logs')} value={details.counts.logs} /></Card><Card className="surface"><Statistic title={t('admin.deletedLogs')} value={details.counts.deleted_logs} /></Card><Card className="surface"><Statistic title={t('sessions.members')} value={details.counts.members} /></Card><Card className="surface"><Statistic title={t('admin.liveDraft')} value={details.liveDraft.activeLockCount} /></Card></div><Card className="surface"><Descriptions bordered size="small" column={{ xs: 1, sm: 2 }} items={[{ key: 'owner', label: t('admin.owner'), children: details.session.ownerUsername }, { key: 'version', label: 'Version', children: details.session.version }, { key: 'seq', label: 'High-watermark', children: details.session.highWatermarkSeq }, { key: 'updated', label: t('sessions.updatedAt'), children: new Date(details.session.updatedAt).toLocaleString(locale) }]} /></Card></> },
@@ -264,6 +258,12 @@ export default function AdminSessionDetailPage() {
   ] : [];
   return <>{contextHolder}<PageHeader title={session ? <span className="session-title-row">{session.title}<SessionStatusTag status={session.deletedAt ? 'deleted' : session.status} /></span> : t('sessions.session')} description={session?.sessionId} actions={<Space wrap>{session && <ExcelExportActions title={session.title} loadLogs={({ page, pageSize, includeDeleted }) => adminApi.sessionLogs(sessionId, accessId, { page, pageSize, includeDeleted })} formatError={(error) => adminActionErrorMessage(error, String(error))} />}<Button icon={<ArrowLeftOutlined />} onClick={() => navigate(userId ? `/admin/sessions/accounts/${encodeURIComponent(userId)}` : '/admin/sessions')}>{t('sessions.back')}</Button></Space>} />
     <AsyncContent loading={state.loading} error={state.error} onRetry={state.reload}>{details && <Tabs items={tabs} />}</AsyncContent>
-    <Modal open={Boolean(dangerAction)} title={dangerAction?.title} okText={t('common.save')} cancelText={t('common.cancel')} confirmLoading={working} onOk={() => void executeDanger()} onCancel={() => { setDangerAction(null); dangerForm.resetFields(); }}><Alert showIcon type="warning" message={t('admin.reauthenticateHint')} style={{ marginBottom: 16 }} /><Form form={dangerForm} layout="vertical"><Form.Item name="password" label={t('auth.password')} rules={[{ required: true }]}><Input.Password autoComplete="current-password" /></Form.Item><Form.Item name="reason" label={t('admin.reason')} rules={[{ required: true }, { min: 3 }, { max: 500 }]}><Input.TextArea rows={3} maxLength={500} showCount /></Form.Item></Form></Modal>
+    <AdminReauthModal
+      open={Boolean(dangerAction)}
+      title={dangerAction?.title ?? ''}
+      okText={dangerAction?.title ?? t('common.save')}
+      onCancel={() => setDangerAction(null)}
+      onSubmit={executeDanger}
+    />
   </>;
 }

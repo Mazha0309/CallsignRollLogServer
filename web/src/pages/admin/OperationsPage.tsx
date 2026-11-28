@@ -14,9 +14,7 @@ import {
   Card,
   Descriptions,
   Form,
-  Input,
   InputNumber,
-  Modal,
   Progress,
   Space,
   Statistic,
@@ -28,6 +26,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminApi } from '../../api';
+import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
@@ -140,8 +139,6 @@ export default function OperationsPage() {
   const [working, setWorking] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
   const [pruneOpen, setPruneOpen] = useState(false);
-  const [pruneForm] = Form.useForm();
-  const [pruning, setPruning] = useState(false);
 
   useEffect(() => {
     if (!dashboard.loading) dashboardRefreshInFlight.current = false;
@@ -165,18 +162,12 @@ export default function OperationsPage() {
       setPreview(await adminApi.retentionPreview(days));
     } finally { setWorking(false); }
   };
-  const pruneRetention = async () => {
-    const { password, reason } = await pruneForm.validateFields();
-    setPruning(true);
-    try {
-      await adminApi.elevate(password);
-      const result = await adminApi.retentionPrune(days, reason.trim());
-      setPreview(result);
-      setPruneOpen(false);
-      pruneForm.resetFields();
-      messageApi.success(t('settings.applied'));
-      refreshDashboard();
-    } finally { setPruning(false); }
+  const pruneRetention = async ({ reason }: AdminReauthInput) => {
+    const result = await adminApi.retentionPrune(days, reason);
+    setPreview(result);
+    setPruneOpen(false);
+    messageApi.success(t('settings.applied'));
+    refreshDashboard();
   };
 
   const snapshot = dashboard.data;
@@ -427,6 +418,15 @@ export default function OperationsPage() {
       </Card>
       <Card className="surface" title={t('backup.title')}><Alert showIcon type="info" message={t('backup.scope')} style={{ marginBottom: 16 }} /><Button type="primary" icon={<DownloadOutlined />} onClick={() => navigate('/admin/backups')}>{t('backup.title')}</Button></Card>
     </div>
-    <Modal open={pruneOpen} title={t('admin.prune')} okText={t('admin.prune')} cancelText={t('common.cancel')} confirmLoading={pruning} onCancel={() => { setPruneOpen(false); pruneForm.resetFields(); }} onOk={() => void pruneRetention()}><Alert type="warning" showIcon message={t('admin.pruneWarning')} style={{ marginBottom: 16 }} /><Form form={pruneForm} layout="vertical"><Form.Item name="password" label={t('auth.password')} rules={[{ required: true }]}><Input.Password autoComplete="current-password" /></Form.Item><Form.Item name="reason" label={t('admin.reason')} rules={[{ required: true }, { min: 3 }, { max: 500 }]}><Input.TextArea rows={3} maxLength={500} showCount /></Form.Item></Form></Modal>
+    <AdminReauthModal
+      open={pruneOpen}
+      title={t('admin.prune')}
+      okText={t('admin.prune')}
+      danger
+      onCancel={() => setPruneOpen(false)}
+      onSubmit={pruneRetention}
+    >
+      <Alert type="warning" showIcon message={t('admin.pruneWarning')} style={{ marginBottom: 16 }} />
+    </AdminReauthModal>
   </>;
 }
