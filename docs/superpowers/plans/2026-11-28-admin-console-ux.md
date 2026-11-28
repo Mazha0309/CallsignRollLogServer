@@ -36,7 +36,7 @@
 - Modify: `src/api/admin-governance-v1.ts:2007-2036`
 - Test: `test/admin-governance-v1.test.ts:1368-1412`
 
-- [ ] **Step 1: 写失败的单元测试**
+- [x] **Step 1: 写失败的单元测试**
 
 `test/config-sources.test.ts`：
 
@@ -76,12 +76,12 @@ test('array values compare structurally', () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `npx tsx --test test/config-sources.test.ts`
 Expected: FAIL，`Cannot find module '../src/admin/config-sources'`
 
-- [ ] **Step 3: 实现纯函数**
+- [x] **Step 3: 实现纯函数**
 
 `src/admin/config-sources.ts`：
 
@@ -112,12 +112,12 @@ export function configSourceMap(
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `npx tsx --test test/config-sources.test.ts`
 Expected: 2 项 PASS
 
-- [ ] **Step 5: 接入运营设置响应**
+- [x] **Step 5: 接入运营设置响应**
 
 在 `src/api/admin-governance-v1.ts` 的 import 区加入：
 
@@ -172,7 +172,7 @@ import { configSourceMap } from '../admin/config-sources';
 
 这样保存后客户端不需要整页重新加载就能更新来源标签。
 
-- [ ] **Step 6: 在 HTTP 契约测试里断言来源**
+- [x] **Step 6: 在 HTTP 契约测试里断言来源**
 
 在 `test/admin-governance-v1.test.ts` 的 `accepted` 断言后加入：
 
@@ -187,12 +187,12 @@ import { configSourceMap } from '../admin/config-sources';
     assert.equal(clear.body.sources.officialSiteUrl, 'default');
 ```
 
-- [ ] **Step 7: 运行服务端测试**
+- [x] **Step 7: 运行服务端测试**
 
 Run: `npx tsx --test test/config-sources.test.ts test/admin-governance-v1.test.ts`
 Expected: 全部 PASS
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```bash
 git add src/admin/config-sources.ts test/config-sources.test.ts src/api/admin-governance-v1.ts test/admin-governance-v1.test.ts
@@ -206,7 +206,7 @@ git commit -m "feat: report where each operational setting comes from"
 **Files:**
 - Modify: `web/src/api.ts:93`、`110-140`、`633-639`、`790-802`
 
-- [ ] **Step 1: 类型增加 sources**
+- [x] **Step 1: 类型增加 sources**
 
 `web/src/api.ts` 的 `OperationalSettings` 改为：
 
@@ -226,7 +226,7 @@ export interface OperationalSettings {
 }
 ```
 
-- [ ] **Step 2: 暴露剩余时间并在失效时清理**
+- [x] **Step 2: 暴露剩余时间并在失效时清理**
 
 在 `normalizeError` 的 `error instanceof ApiError` 分支之前不可行；改为在构造后统一处理。把 `normalizeError` 的最后两处 `new ApiError` 改为经一个小函数返回：
 
@@ -263,12 +263,12 @@ export function adminElevationRemainingSeconds(): number {
 }
 ```
 
-- [ ] **Step 3: 类型检查**
+- [x] **Step 3: 类型检查**
 
 Run: `npm run typecheck`
 Expected: 通过
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```bash
 git add web/src/api.ts
@@ -282,7 +282,7 @@ git commit -m "feat: expose the remaining admin elevation to the console"
 **Files:**
 - Modify: `web/src/i18n.ts`（`zh` 与 `en` 各加同一批键）
 
-- [ ] **Step 1: 中文键**
+- [x] **Step 1: 中文键**
 
 在 `zh` 对象的 `settings.llmUsageHint` 之后加入：
 
@@ -335,7 +335,7 @@ git commit -m "feat: expose the remaining admin elevation to the console"
   'error.ADMIN_ELEVATION_INVALID': '验证已失效，请重新输入密码。',
 ```
 
-- [ ] **Step 2: 英文键**
+- [x] **Step 2: 英文键**
 
 在 `en` 对象里对应的位置加入：
 
@@ -388,12 +388,12 @@ git commit -m "feat: expose the remaining admin elevation to the console"
   'error.ADMIN_ELEVATION_INVALID': 'Verification expired. Enter your password again.',
 ```
 
-- [ ] **Step 3: 类型检查确认中英键一致**
+- [x] **Step 3: 类型检查确认中英键一致**
 
 Run: `npm --prefix web run build`
 Expected: 通过（`en` 是 `Record<Key, string>`，缺键会在这里报错）
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```bash
 git add web/src/i18n.ts
@@ -410,7 +410,7 @@ git commit -m "feat(web): localize the admin settings and error copy"
 - Modify: `web/src/App.tsx:1113`（`ThemedApp` 返回处）
 - Modify: `web/src/components/AppShell.tsx:58-100`
 
-- [ ] **Step 1: 写失败的 Provider 测试**
+- [x] **Step 1: 写失败的 Provider 测试**
 
 `web/src/components/UnsavedChangesProvider.test.tsx`：
 
@@ -468,12 +468,12 @@ it('asks before leaving a dirty page and honours both answers', async () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `npm --prefix web test -- UnsavedChangesProvider`
 Expected: FAIL，模块不存在
 
-- [ ] **Step 3: 实现 Provider**
+- [x] **Step 3: 实现 Provider**
 
 `web/src/components/UnsavedChangesProvider.tsx`：
 
@@ -560,12 +560,12 @@ export function useUnsavedChanges(): UnsavedChangesValue {
 }
 ```
 
-- [ ] **Step 4: 运行确认通过**
+- [x] **Step 4: 运行确认通过**
 
 Run: `npm --prefix web test -- UnsavedChangesProvider`
 Expected: 2 项 PASS
 
-- [ ] **Step 5: 挂载 Provider**
+- [x] **Step 5: 挂载 Provider**
 
 `web/src/App.tsx`：
 
@@ -579,7 +579,7 @@ import { UnsavedChangesProvider } from './components/UnsavedChangesProvider';
   }}><AntApp><AuthProvider><UnsavedChangesProvider><AppRoutes /></UnsavedChangesProvider></AuthProvider></AntApp></ConfigProvider>;
 ```
 
-- [ ] **Step 6: 菜单跳转前询问**
+- [x] **Step 6: 菜单跳转前询问**
 
 `web/src/components/AppShell.tsx`：
 
@@ -603,12 +603,12 @@ import { useUnsavedChanges } from './UnsavedChangesProvider';
   };
 ```
 
-- [ ] **Step 7: 构建与全部前端测试**
+- [x] **Step 7: 构建与全部前端测试**
 
 Run: `npm --prefix web run lint && npm --prefix web test`
 Expected: 通过
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```bash
 git add web/src/components/UnsavedChangesProvider.tsx web/src/components/UnsavedChangesProvider.test.tsx web/src/App.tsx web/src/components/AppShell.tsx
@@ -623,7 +623,7 @@ git commit -m "feat(web): confirm before leaving unsaved admin settings"
 - Modify: `web/src/pages/admin/AdminSettingsPage.tsx`（整体替换）
 - Create: `web/src/pages/admin/AdminSettingsPage.test.tsx`
 
-- [ ] **Step 1: 写失败的前端测试**
+- [x] **Step 1: 写失败的前端测试**
 
 `web/src/pages/admin/AdminSettingsPage.test.tsx`：
 
@@ -807,12 +807,12 @@ it('registers a dirty guard that flips after an edit', async () => {
 });
 ```
 
-- [ ] **Step 2: 运行确认失败**
+- [x] **Step 2: 运行确认失败**
 
 Run: `npm --prefix web test -- AdminSettingsPage`
 Expected: FAIL（当前页面没有标签页、没有来源标签、没有删除按钮）
 
-- [ ] **Step 3: 重写页面**
+- [x] **Step 3: 重写页面**
 
 完整替换 `web/src/pages/admin/AdminSettingsPage.tsx`：
 
@@ -1301,17 +1301,17 @@ export default function AdminSettingsPage() {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `npm --prefix web test -- AdminSettingsPage`
 Expected: 5 项 PASS
 
-- [ ] **Step 5: 类型检查与 lint**
+- [x] **Step 5: 类型检查与 lint**
 
 Run: `npm --prefix web run lint && npm --prefix web run build`
 Expected: 通过
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add web/src/pages/admin/AdminSettingsPage.tsx web/src/pages/admin/AdminSettingsPage.test.tsx
@@ -1322,17 +1322,17 @@ git commit -m "feat(web): split admin settings into groups with provenance and s
 
 ### Task 6: 全量验证
 
-- [ ] **Step 1: 服务端**
+- [x] **Step 1: 服务端**
 
 Run: `npm run typecheck && npm test`
 Expected: 全部通过
 
-- [ ] **Step 2: 前端**
+- [x] **Step 2: 前端**
 
 Run: `npm run verify:web`
 Expected: lint、测试、构建全部通过
 
-- [ ] **Step 3: Live 未受影响**
+- [x] **Step 3: Live 未受影响**
 
 Run: `npm run verify:live`
 Expected: 通过
