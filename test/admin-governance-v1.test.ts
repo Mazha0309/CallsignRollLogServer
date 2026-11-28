@@ -1394,6 +1394,8 @@ describe('v1 administrator governance API', { concurrency: false }, () => {
       webClientUrl: 'https://client.example/',
       officialSiteUrl: 'https://radio.example.org/',
     });
+    assert.equal(accepted.body.sources.officialSiteUrl, 'override');
+    assert.equal(accepted.body.sources.jsonBodyLimit, 'default');
 
     const clear = await request('/api/v1/admin/operational-settings', {
       method: 'PATCH',
@@ -1411,6 +1413,7 @@ describe('v1 administrator governance API', { concurrency: false }, () => {
     });
     assert.equal(clear.status, 200, clear.text);
     assert.deepEqual(clear.body.overrides, {});
+    assert.equal(clear.body.sources.officialSiteUrl, 'default');
     assert.equal(runtimeConfig.accessTokenTtlSeconds, 300);
     assert.deepEqual(runtimeConfig.corsOrigins, []);
     assert.equal(runtimeConfig.officialSiteUrl, '');

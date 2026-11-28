@@ -14,6 +14,7 @@ import {
   requireAdminElevation,
 } from '../admin/elevation';
 import { appendGovernanceAudit, parseStoredObject } from '../admin/governance-audit';
+import { configSourceMap } from '../admin/config-sources';
 import { usernameIdentity } from '../auth/username-identity';
 import { validateOfficialSiteUrl, validateWebClientUrl } from '../client-link';
 import {
@@ -34,7 +35,7 @@ import {
 } from '../collaboration/live-draft';
 import { getRealtimeHub } from '../collaboration/realtime';
 import { publicShareDto, PublicShareRow } from '../collaboration/public';
-import { AppConfig, config } from '../config';
+import { AppConfig, config, loadConfig } from '../config';
 import { rememberBaseConfig } from '../config-overrides';
 import {
   llmCredentialStatus,
@@ -2015,10 +2016,16 @@ export function createAdminGovernanceV1Router(
         (key) => JSON.stringify(desired[key]) !== JSON.stringify(effective[key]),
       );
       const llmCredential = llmCredentialStatus(db, runtimeConfig);
+      const sources = configSourceMap(
+        editableConfigSnapshot(baseConfig),
+        editableConfigSnapshot(loadConfig({})),
+        overrides,
+      );
       res.json({
         effective,
         desired,
         overrides,
+        sources,
         restartRequired: restartRequiredKeys.length > 0,
         restartRequiredKeys,
         readOnly: {
@@ -2092,6 +2099,11 @@ export function createAdminGovernanceV1Router(
             }
           }
           const after = applicableConfigOverrides(db, runtimeConfig);
+          const sources = configSourceMap(
+            editableConfigSnapshot(baseConfig),
+            editableConfigSnapshot(loadConfig({})),
+            after,
+          );
           const effective = { ...editableConfigSnapshot(runtimeConfig) };
           for (const [rawKey, value] of Object.entries(normalized)) {
             const key = rawKey as EditableConfigKey;
@@ -2109,6 +2121,7 @@ export function createAdminGovernanceV1Router(
               effective,
               desired,
               overrides: after,
+              sources,
               restartRequired: restartRequiredKeys.length > 0,
               restartRequiredKeys,
             },
