@@ -486,6 +486,7 @@ LLM_TIMEOUT_SECONDS=90
 |---|---|---|
 | `PORT` | `3000` | 监听端口 |
 | `DB_PATH` | `./data/openlogtool.db` | SQLite 路径 |
+| `NODE_ENV` | `development` | 运行环境；生产/容器部署固定为 `production`，缺失时按开发环境处理 |
 | `JWT_SECRET` | 无 | 必填，至少 32 字节 |
 | `ADMIN_BOOTSTRAP_TOKEN` | 无 | 空库必填，至少 24 字节 |
 | `INVITE_HMAC_KEY` | 无 | 必填，至少 32 字节；不得复用 JWT 密钥 |
@@ -494,6 +495,8 @@ LLM_TIMEOUT_SECONDS=90
 | `ACCESS_TOKEN_TTL_SECONDS` | `900` | Access token 生命周期 |
 | `REFRESH_TOKEN_TTL_DAYS` | `30` | Refresh token 生命周期 |
 | `CORS_ORIGINS` | 空 | 允许的跨域浏览器 Origin，逗号分隔 |
+| `WEB_CLIENT_URL` | 空 | Web 客户端完整地址；后台可覆盖，留空隐藏 `/connect` 的客户端按钮 |
+| `OFFICIAL_SITE_URL` | 空 | 公开分享页页脚链接的官网地址；后台可覆盖，留空隐藏官网链接 |
 | `TRUST_PROXY` | `false` | Express proxy 信任设置 |
 | `JSON_BODY_LIMIT` | `1mb` | JSON body 上限 |
 | `RATE_LIMIT_ENABLED` | `true` | 是否启用实例内存级基础限流；生产环境应保持启用 |

@@ -91,7 +91,7 @@ const MAX_PAGE_SIZE = 100;
 const MAX_EXPORT_LOGS = 1_000_000;
 const EXPORT_PAGE_SIZE = 512;
 const backupsInProgress = new WeakSet<Database.Database>();
-const EDITABLE_CONFIG_KEYS = [
+export const EDITABLE_CONFIG_KEYS = [
   'webClientUrl',
   'officialSiteUrl',
   'corsOrigins',
@@ -107,7 +107,7 @@ const EDITABLE_CONFIG_KEYS = [
   'llmTimeoutSeconds',
 ] as const;
 type EditableConfigKey = (typeof EDITABLE_CONFIG_KEYS)[number];
-const RESTART_CONFIG_KEYS = new Set<EditableConfigKey>([
+export const RESTART_CONFIG_KEYS = new Set<EditableConfigKey>([
   'port',
   'trustProxy',
   'jsonBodyLimit',
