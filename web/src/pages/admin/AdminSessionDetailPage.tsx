@@ -241,6 +241,7 @@ export default function AdminSessionDetailPage() {
       setDangerAction(null);
     } catch (error) {
       if (adminDangerActionRecovery(error) === 'dismiss-and-reload') {
+        messageApi.warning(adminActionErrorMessage(error, t('error.default')));
         setDangerAction(null);
         dangerAction.onConflict?.();
         state.reload();
