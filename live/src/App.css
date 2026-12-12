@@ -125,14 +125,19 @@
   text-transform: uppercase;
 }
 
+.session-heading > div:first-child {
+  min-width: 0;
+}
+
 .session-heading h1 {
   max-width: 900px;
   margin: 0;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: clamp(28px, 4vw, 44px);
   line-height: 1.1;
   letter-spacing: -0.035em;
-  text-overflow: ellipsis;
 }
 
 .session-state {
