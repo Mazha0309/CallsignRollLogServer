@@ -6,7 +6,7 @@ interface AuthContextValue {
   user: User | null;
   initializing: boolean;
   login: (username: string, password: string) => Promise<User>;
-  register: (username: string, password: string) => Promise<User>;
+  register: (username: string, password: string, inviteCode?: string) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -34,8 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session.user;
   }, []);
 
-  const register = useCallback(async (username: string, password: string) => {
-    const session = await authApi.register(username, password);
+  const register = useCallback(async (username: string, password: string, inviteCode?: string) => {
+    const session = await authApi.register(username, password, inviteCode);
     return session.user;
   }, []);
 

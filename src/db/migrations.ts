@@ -2451,6 +2451,39 @@ const migrations: readonly Migration[] = [
         DROP TABLE server_config_overrides_v34;`);
     },
   },
+  {
+    version: 36,
+    name: 'registration_invites',
+    checksum: checksum('36', 'registration_invites', 'registration-invite-codes:v1'),
+    up(db) {
+      addColumnIfMissing(
+        db,
+        'server_settings',
+        'registration_invite_required',
+        'INTEGER NOT NULL DEFAULT 0 CHECK (registration_invite_required IN (0,1))',
+      );
+      addColumnIfMissing(
+        db,
+        'server_settings',
+        'registration_fixed_invite_hash',
+        'TEXT',
+      );
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS registration_invites (
+          id TEXT PRIMARY KEY,
+          code_hash TEXT NOT NULL UNIQUE CHECK (length(code_hash) = 64),
+          created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          created_at TEXT NOT NULL,
+          used_at TEXT,
+          used_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+          revoked_at TEXT,
+          revoked_by TEXT REFERENCES users(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_registration_invites_created
+        ON registration_invites(created_at DESC);
+      `);
+    },
+  },
 ];
 
 function validateMigrationDefinitions(): void {

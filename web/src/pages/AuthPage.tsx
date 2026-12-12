@@ -1,14 +1,14 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Form, Input, Segmented, Space, Typography } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { ApiError, authApi } from '../api';
+import { ApiError, authApi, serverApi } from '../api';
 import { usePreferences } from '../PreferencesContext';
 import { useI18n } from '../useI18n';
 import { isLegacyCompatibleLogin, submittedUsername, type AuthMode } from '../utils/authCredentials';
 
-interface Values { username: string; password: string; confirmPassword?: string; bootstrapSecret?: string }
+interface Values { username: string; password: string; confirmPassword?: string; bootstrapSecret?: string; inviteCode?: string }
 
 export default function AuthPage({ mode }: { mode: AuthMode }) {
   const { user, login, register } = useAuth();
@@ -19,7 +19,17 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [passwordChangeToken, setPasswordChangeToken] = useState<string | null>(null);
+  const [inviteRequired, setInviteRequired] = useState(false);
   const legacyCompatibleLogin = isLegacyCompatibleLogin(mode, Boolean(passwordChangeToken));
+  useEffect(() => {
+    if (mode !== 'register') return;
+    let active = true;
+    serverApi.info().then(
+      (info) => { if (active) setInviteRequired(info.registrationInviteRequired === true); },
+      () => undefined,
+    );
+    return () => { active = false; };
+  }, [mode]);
   if (user) return <Navigate to={user.mustChangePassword ? '/app/account' : '/app'} replace />;
 
   const submit = async (values: Values) => {
@@ -39,7 +49,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
       const authenticated = mode === 'login'
         ? await login(username, values.password)
         : mode === 'register'
-          ? await register(username, values.password)
+          ? await register(username, values.password, values.inviteCode)
           : (await authApi.bootstrap(username, values.password, values.bootstrapSecret ?? '')).user;
       const redirect = (location.state as { from?: string } | null)?.from;
       navigate(redirect ?? (authenticated.mustChangePassword ? '/app/account' : '/app'), { replace: true });
@@ -52,7 +62,13 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
           return;
         }
       }
-      setError(reason instanceof ApiError ? `${reason.message} (${reason.code})` : t('auth.failed'));
+      if (reason instanceof ApiError && reason.code === 'REGISTRATION_INVITE_REQUIRED') {
+        setError(t('auth.inviteCodeRequired'));
+      } else if (reason instanceof ApiError && reason.code === 'REGISTRATION_INVITE_INVALID') {
+        setError(t('auth.inviteCodeInvalid'));
+      } else {
+        setError(reason instanceof ApiError ? `${reason.message} (${reason.code})` : t('auth.failed'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -83,6 +99,9 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
             </Form.Item>
             {(mode === 'register' || mode === 'bootstrap' || passwordChangeToken) && <Form.Item label={t('auth.confirmPassword')} name="confirmPassword" dependencies={['password']} rules={[{ required: true }]}>
               <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
+            </Form.Item>}
+            {mode === 'register' && inviteRequired && <Form.Item label={t('auth.inviteCode')} name="inviteCode" extra={t('auth.inviteCodeHint')} rules={[{ required: true }]}>
+              <Input autoComplete="off" />
             </Form.Item>}
             <Button block type="primary" htmlType="submit" loading={submitting}>{passwordChangeToken ? t('common.save') : mode === 'login' ? t('auth.login') : mode === 'register' ? t('auth.register') : t('auth.bootstrap')}</Button>
           </Form>

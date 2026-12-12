@@ -572,6 +572,7 @@ export interface ServerInfo {
   version?: string;
   protocolVersion?: number;
   registrationEnabled?: boolean;
+  registrationInviteRequired?: boolean;
   features?: string[];
   capabilities?: Record<string, boolean>;
 }

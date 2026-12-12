@@ -20,8 +20,8 @@ export function createServerInfoRouter(dependencies: ServerInfoDependencies = {}
       const db = dependencies.db ?? getDb();
       const runtimeConfig = dependencies.config ?? config;
       const row = db
-        .prepare('SELECT instance_id FROM server_settings WHERE id = 1')
-        .get() as { instance_id?: string | null } | undefined;
+        .prepare('SELECT instance_id, registration_invite_required FROM server_settings WHERE id = 1')
+        .get() as { instance_id?: string | null; registration_invite_required?: number } | undefined;
       if (!row?.instance_id) {
         throw new AppError(500, 'SERVER_IDENTITY_MISSING', 'Server identity is not initialized');
       }
@@ -80,6 +80,7 @@ export function createServerInfoRouter(dependencies: ServerInfoDependencies = {}
         serverVersion: SERVER_VERSION,
         webClientUrl: runtimeConfig.webClientUrl ?? '',
         officialSiteUrl: runtimeConfig.officialSiteUrl ?? '',
+        registrationInviteRequired: row.registration_invite_required === 1,
         protocolMin: 1,
         protocolMax: 1,
         features,

@@ -17,6 +17,7 @@ import {
   validateUsername,
   verifyCredentials,
 } from '../auth/service';
+import { consumeRegistrationInvite, readRegistrationInviteSettings, resolveRegistrationInvite } from '../auth/registration-invite';
 import { getRealtimeHub } from '../collaboration/realtime';
 import { AppConfig, config } from '../config';
 import { getDb } from '../db/database';
@@ -44,15 +45,23 @@ function constantTimeEqual(actual: string, expected: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-function credentials(body: unknown): { username: string; password: string; deviceId?: string } {
+function credentials(body: unknown): {
+  username: string;
+  password: string;
+  deviceId?: string;
+  inviteCode?: string;
+} {
   const value = requireJsonObject(body);
-  rejectUnknownKeys(value, ['username', 'password', 'deviceId']);
+  rejectUnknownKeys(value, ['username', 'password', 'deviceId', 'inviteCode']);
   return {
     username: validateUsername(requireString(value, 'username', { min: 3, max: 64 })),
     password: validatePassword(
       requireString(value, 'password', { min: 8, max: 128, trim: false }),
     ),
     deviceId: optionalUuid(value, 'deviceId'),
+    inviteCode: value.inviteCode === undefined
+      ? undefined
+      : requireString(value, 'inviteCode', { min: 1, max: 128, trim: false }),
   };
 }
 
@@ -200,9 +209,36 @@ export function createWebAuthV1Router(dependencies: WebAuthV1Dependencies = {}):
         if (!settings?.registration_enabled) {
           throw new AppError(403, 'REGISTRATION_DISABLED', 'Registration is disabled');
         }
+        const inviteSettings = readRegistrationInviteSettings(db);
+        let invite: ReturnType<typeof resolveRegistrationInvite> = null;
+        if (inviteSettings.required) {
+          const inviteCode = input.inviteCode?.trim() ?? '';
+          if (!inviteCode) {
+            throw new AppError(
+              403,
+              'REGISTRATION_INVITE_REQUIRED',
+              'A registration invitation code is required',
+            );
+          }
+          invite = resolveRegistrationInvite(db, runtimeConfig, inviteCode);
+          if (!invite) {
+            throw new AppError(
+              403,
+              'REGISTRATION_INVITE_INVALID',
+              'Registration invitation code is invalid',
+            );
+          }
+        }
         let result: IssuedAuthTokens;
         db.transaction(() => {
-          const user = createAccount(db, { ...input, role: 'user' });
+          const user = createAccount(db, {
+            username: input.username,
+            password: input.password,
+            role: 'user',
+          });
+          if (invite?.oneTimeId) {
+            consumeRegistrationInvite(db, invite.oneTimeId, user.id);
+          }
           result = issueTokens(db, user, runtimeConfig, req, input.deviceId);
         }).immediate();
         sendWebAuth(res, result!, runtimeConfig, 201);

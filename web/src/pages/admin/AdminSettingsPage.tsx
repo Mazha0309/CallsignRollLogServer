@@ -1,12 +1,15 @@
-import { DeleteOutlined, SaveOutlined } from '@ant-design/icons';
+import { CopyOutlined, DeleteOutlined, SaveOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Descriptions,
   Form,
   Input,
   InputNumber,
+  List,
+  Modal,
   Select,
   Space,
   Switch,
@@ -17,7 +20,7 @@ import {
 } from 'antd';
 import type { FormInstance } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { adminApi } from '../../api';
+import { adminApi, type AdminSettingsUpdate, type RegistrationInvite } from '../../api';
 import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
 import { PageHeader } from '../../components/PageHeader';
@@ -27,6 +30,13 @@ import type { TranslationKey } from '../../i18n';
 import { useI18n } from '../../useI18n';
 
 type GroupKey = 'connect' | 'security' | 'limits' | 'llm';
+
+interface RegistrationForm {
+  registrationEnabled: boolean;
+  registrationInviteRequired: boolean;
+  registrationFixedInviteCode: string;
+  clearFixedInviteCode: boolean;
+}
 
 interface OperationalForm {
   webClientUrl: string;
@@ -71,8 +81,16 @@ const SOURCE_COLORS: Record<string, string> = {
 
 type Pending =
   | { kind: 'operational'; group: GroupKey; values: OperationalForm }
-  | { kind: 'registration'; enabled: boolean }
+  | { kind: 'registration'; values: RegistrationForm }
+  | { kind: 'generateInvite' }
+  | { kind: 'revokeInvite'; id: string }
   | { kind: 'deleteKey' };
+
+const INVITE_STATUS_KEYS: Record<RegistrationInvite['status'], TranslationKey> = {
+  unused: 'settings.inviteStatusUnused',
+  used: 'settings.inviteStatusUsed',
+  revoked: 'settings.inviteStatusRevoked',
+};
 
 function buildUpdates(group: GroupKey, values: OperationalForm): Record<string, unknown> {
   const updates: Record<string, unknown> = {};
@@ -118,10 +136,11 @@ function urlRule(message: string) {
 }
 
 export default function AdminSettingsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const basic = useAsync(adminApi.settings, []);
   const operational = useAsync(adminApi.operationalSettings, []);
   const llmCredential = useAsync(adminApi.llmCredential, []);
+  const invites = useAsync(adminApi.registrationInvites, []);
   const [messageApi, contextHolder] = message.useMessage();
   const { setGuard } = useUnsavedChanges();
 
@@ -129,7 +148,7 @@ export default function AdminSettingsPage() {
   const [securityForm] = Form.useForm<OperationalForm>();
   const [limitsForm] = Form.useForm<OperationalForm>();
   const [llmForm] = Form.useForm<OperationalForm>();
-  const [registrationForm] = Form.useForm<{ registrationEnabled: boolean }>();
+  const [registrationForm] = Form.useForm<RegistrationForm>();
   const forms: Record<GroupKey, FormInstance<OperationalForm>> = {
     connect: connectForm,
     security: securityForm,
@@ -146,6 +165,7 @@ export default function AdminSettingsPage() {
   });
   const [registrationDirty, setRegistrationDirty] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [generatedInviteCode, setGeneratedInviteCode] = useState<string | null>(null);
 
   const anyDirty = Object.values(dirty).some(Boolean) || registrationDirty;
   const dirtyRef = useRef(anyDirty);
@@ -211,10 +231,31 @@ export default function AdminSettingsPage() {
   const submit = async ({ reason }: AdminReauthInput) => {
     if (!pending) return;
     if (pending.kind === 'registration') {
-      await adminApi.updateSettings(pending.enabled, reason);
-      registrationForm.setFieldsValue({ registrationEnabled: pending.enabled });
+      const values = pending.values;
+      const updates: AdminSettingsUpdate = {
+        registrationEnabled: values.registrationEnabled,
+        registrationInviteRequired: values.registrationInviteRequired,
+      };
+      if (values.clearFixedInviteCode) {
+        updates.registrationFixedInviteCode = null;
+      } else if (values.registrationFixedInviteCode.trim()) {
+        updates.registrationFixedInviteCode = values.registrationFixedInviteCode.trim();
+      }
+      const result = await adminApi.updateSettings(updates, reason);
+      basic.setData(result);
+      registrationForm.setFieldsValue({
+        ...values,
+        registrationFixedInviteCode: '',
+        clearFixedInviteCode: false,
+      });
       setRegistrationDirty(false);
-      basic.setData({ registrationEnabled: pending.enabled });
+    } else if (pending.kind === 'generateInvite') {
+      const result = await adminApi.generateRegistrationInvite(reason);
+      setGeneratedInviteCode(result.code);
+      invites.reload();
+    } else if (pending.kind === 'revokeInvite') {
+      await adminApi.revokeRegistrationInvite(pending.id, reason);
+      invites.reload();
     } else if (pending.kind === 'deleteKey') {
       await adminApi.removeLlmCredential(reason);
       llmCredential.reload();
@@ -277,11 +318,76 @@ export default function AdminSettingsPage() {
       label: t('settings.groupSecurity'),
       children: <>
         <Card size="small" title={t('settings.registration')} style={{ marginBottom: 16 }}>
-          <Form form={registrationForm} layout="vertical" initialValues={basic.data ?? undefined} onValuesChange={() => setRegistrationDirty(true)} onFinish={({ registrationEnabled }) => openPending({ kind: 'registration', enabled: registrationEnabled })}>
+          <Form
+            form={registrationForm}
+            layout="vertical"
+            initialValues={{
+              registrationEnabled: basic.data?.registrationEnabled ?? true,
+              registrationInviteRequired: basic.data?.registrationInviteRequired ?? false,
+              registrationFixedInviteCode: '',
+              clearFixedInviteCode: false,
+            }}
+            onValuesChange={() => setRegistrationDirty(true)}
+            onFinish={(values) => openPending({ kind: 'registration', values })}
+          >
             <Form.Item name="registrationEnabled" label={t('settings.registration')} valuePropName="checked"><Switch /></Form.Item>
             <Typography.Paragraph type="secondary">{t('settings.registrationHint')}</Typography.Paragraph>
+            <Form.Item name="registrationInviteRequired" label={t('settings.inviteRequired')} valuePropName="checked">
+              <Switch />
+            </Form.Item>
+            <Typography.Paragraph type="secondary">{t('settings.inviteRequiredHint')}</Typography.Paragraph>
+            <Form.Item
+              name="registrationFixedInviteCode"
+              label={t('settings.fixedInviteCode')}
+              extra={basic.data?.registrationFixedInviteConfigured
+                ? t('settings.fixedInviteCodeConfigured')
+                : t('settings.fixedInviteCodeHint')}
+            >
+              <Input.Password autoComplete="new-password" placeholder={t('settings.fixedInviteCodePlaceholder')} />
+            </Form.Item>
+            {basic.data?.registrationFixedInviteConfigured && (
+              <Form.Item name="clearFixedInviteCode" valuePropName="checked">
+                <Checkbox>{t('settings.clearFixedInviteCode')}</Checkbox>
+              </Form.Item>
+            )}
             <Button type="primary" htmlType="submit" icon={<SaveOutlined />}>{t('common.save')}</Button>
           </Form>
+        </Card>
+        <Card size="small" title={t('settings.oneTimeInvites')} style={{ marginBottom: 16 }}>
+          <Typography.Paragraph type="secondary">{t('settings.oneTimeInvitesHint')}</Typography.Paragraph>
+          <Button onClick={() => openPending({ kind: 'generateInvite' })} style={{ marginBottom: 12 }}>
+            {t('settings.generateInvite')}
+          </Button>
+          <AsyncContent
+            loading={invites.loading}
+            error={invites.error}
+            onRetry={invites.reload}
+            empty={!invites.loading && !(invites.data?.items.length)}
+          >
+            <List
+              size="small"
+              dataSource={invites.data?.items ?? []}
+              renderItem={(item) => (
+                <List.Item
+                  actions={item.status === 'unused' ? [
+                    <Button key={`revoke-${item.id}`} type="link" danger onClick={() => openPending({ kind: 'revokeInvite', id: item.id })}>
+                      {t('settings.revokeInvite')}
+                    </Button>,
+                  ] : undefined}
+                >
+                  <Space direction="vertical" size={0}>
+                    <Tag color={item.status === 'unused' ? 'green' : item.status === 'used' ? 'blue' : 'default'}>
+                      {t(INVITE_STATUS_KEYS[item.status])}
+                    </Tag>
+                    <Typography.Text type="secondary">{new Date(item.createdAt).toLocaleString(locale)}</Typography.Text>
+                    {item.usedByUsername && (
+                      <Typography.Text type="secondary">{t('settings.inviteUsedBy', { username: item.usedByUsername })}</Typography.Text>
+                    )}
+                  </Space>
+                </List.Item>
+              )}
+            />
+          </AsyncContent>
         </Card>
         {operationalForm('security', <>
           <Form.Item name="accessTokenTtlSeconds" label={label('accessTokenTtlSeconds', t('settings.accessTokenTtl'))} rules={[{ required: true }]}>
@@ -391,13 +497,47 @@ export default function AdminSettingsPage() {
         <Tabs activeKey={activeTab} onChange={(key) => setActiveTab(key as GroupKey)} destroyOnHidden={false} items={tabs} />
       </Card>}
     </AsyncContent>
+    <Modal
+      open={generatedInviteCode !== null}
+      title={t('settings.inviteGenerated')}
+      onCancel={() => setGeneratedInviteCode(null)}
+      footer={<Button type="primary" onClick={() => setGeneratedInviteCode(null)}>{t('common.close')}</Button>}
+    >
+      <Alert type="warning" showIcon message={t('settings.inviteGeneratedHint')} style={{ marginBottom: 16 }} />
+      <Input
+        readOnly
+        value={generatedInviteCode ?? ''}
+        addonAfter={
+          <Button
+            type="text"
+            icon={<CopyOutlined />}
+            onClick={() => {
+              void navigator.clipboard.writeText(generatedInviteCode ?? '');
+              messageApi.success(t('common.copied'));
+            }}
+          >
+            {t('common.copy')}
+          </Button>
+        }
+      />
+    </Modal>
     <AdminReauthModal
       open={Boolean(pending)}
       title={t('admin.reauthenticate')}
-      okText={t('common.save')}
+      okText={pending?.kind === 'generateInvite'
+        ? t('settings.generateInvite')
+        : pending?.kind === 'revokeInvite'
+          ? t('settings.revokeInvite')
+          : t('common.save')}
       onCancel={() => setPending(null)}
       onSubmit={submit}
     >
+      {pending?.kind === 'generateInvite' && (
+        <Alert type="info" showIcon message={t('settings.oneTimeInvitesHint')} style={{ marginBottom: 16 }} />
+      )}
+      {pending?.kind === 'revokeInvite' && (
+        <Alert type="warning" showIcon message={t('settings.revokeInviteHint')} style={{ marginBottom: 16 }} />
+      )}
       {pending?.kind === 'deleteKey' && (
         <Alert type="warning" showIcon message={t('settings.deleteLlmKeyHint')} style={{ marginBottom: 16 }} />
       )}

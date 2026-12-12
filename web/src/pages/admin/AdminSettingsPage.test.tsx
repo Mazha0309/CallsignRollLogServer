@@ -19,6 +19,9 @@ const { api, remaining, guard, MockApiError } = vi.hoisted(() => {
     api: {
       settings: vi.fn(),
       updateSettings: vi.fn(),
+      registrationInvites: vi.fn(),
+      generateRegistrationInvite: vi.fn(),
+      revokeRegistrationInvite: vi.fn(),
       operationalSettings: vi.fn(),
       updateOperationalSettings: vi.fn(),
       llmCredential: vi.fn(),
@@ -61,7 +64,12 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('olt.web.locale', 'zh-CN');
   remaining.mockReturnValue(300);
-  api.settings.mockResolvedValue({ registrationEnabled: true });
+  api.settings.mockResolvedValue({
+    registrationEnabled: true,
+    registrationInviteRequired: false,
+    registrationFixedInviteConfigured: false,
+  });
+  api.registrationInvites.mockResolvedValue({ items: [] });
   api.operationalSettings.mockResolvedValue({
     effective: desired,
     desired,
@@ -85,7 +93,11 @@ beforeEach(() => {
   });
   api.llmCredential.mockResolvedValue({ configured: true, source: 'database', updatedAt: null });
   api.updateOperationalSettings.mockResolvedValue({ effective: desired, desired, overrides: {}, restartRequired: false, restartRequiredKeys: [] });
-  api.updateSettings.mockResolvedValue({ registrationEnabled: true });
+  api.updateSettings.mockResolvedValue({
+    registrationEnabled: true,
+    registrationInviteRequired: false,
+    registrationFixedInviteConfigured: false,
+  });
   api.removeLlmCredential.mockResolvedValue({ configured: false, source: 'none', updatedAt: null });
 });
 

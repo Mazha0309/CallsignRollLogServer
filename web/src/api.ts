@@ -305,8 +305,13 @@ export const authApi = {
   async login(username: string, password: string): Promise<AuthSession> {
     return authenticate('/web-auth/login', { username, password, deviceId: webDeviceId });
   },
-  async register(username: string, password: string): Promise<AuthSession> {
-    return authenticate('/web-auth/register', { username, password, deviceId: webDeviceId });
+  async register(username: string, password: string, inviteCode?: string): Promise<AuthSession> {
+    return authenticate('/web-auth/register', {
+      username,
+      password,
+      deviceId: webDeviceId,
+      ...(inviteCode?.trim() ? { inviteCode: inviteCode.trim() } : {}),
+    });
   },
   async bootstrap(username: string, password: string, bootstrapSecret: string): Promise<AuthSession> {
     return authenticate('/web-auth/bootstrap', { username, password, deviceId: webDeviceId }, { headers: { 'X-Bootstrap-Secret': bootstrapSecret } });
@@ -716,14 +721,53 @@ async function downloadGetFile(
   }
 }
 
+export interface AdminSettings {
+  registrationEnabled: boolean;
+  registrationInviteRequired: boolean;
+  registrationFixedInviteConfigured: boolean;
+}
+
+export type AdminSettingsUpdate = Partial<
+  Pick<
+    AdminSettings,
+    'registrationEnabled' | 'registrationInviteRequired'
+  >
+> & {
+  registrationFixedInviteCode?: string | null;
+};
+
+export interface RegistrationInvite {
+  id: string;
+  createdAt: string;
+  usedAt: string | null;
+  usedByUsername: string | null;
+  revokedAt: string | null;
+  status: 'unused' | 'used' | 'revoked';
+}
+
+export interface GeneratedRegistrationInvite {
+  id: string;
+  code: string;
+  createdAt: string;
+}
+
 export const adminApi = {
   overview: () => unwrap(api.get<AdminOverview>('/admin/overview')),
-  settings: () => unwrap(api.get<{ registrationEnabled: boolean }>('/admin/settings')),
-  updateSettings: (registrationEnabled: boolean, reason: string) =>
-    unwrap(api.patch<{ registrationEnabled: boolean }>('/admin/settings', {
-      registrationEnabled,
+  settings: () => unwrap(api.get<AdminSettings>('/admin/settings')),
+  updateSettings: (updates: AdminSettingsUpdate, reason: string) =>
+    unwrap(api.patch<AdminSettings>('/admin/settings', {
+      ...updates,
       reason,
     })),
+  registrationInvites: () =>
+    unwrap(api.get<{ items: RegistrationInvite[] }>('/admin/registration-invites')),
+  generateRegistrationInvite: (reason: string) =>
+    unwrap(api.post<GeneratedRegistrationInvite>('/admin/registration-invites', { reason })),
+  revokeRegistrationInvite: (id: string, reason: string) =>
+    unwrap(api.delete<{ id: string; status: 'revoked' }>(
+      `/admin/registration-invites/${encodeURIComponent(id)}`,
+      { data: { reason } },
+    )),
   users: (params: { page: number; pageSize: number; q?: string; role?: string }) =>
     unwrap(api.get<Page<User>>('/admin/users', { params })),
   updateRole: (userId: string, role: 'admin' | 'user', reason: string) =>

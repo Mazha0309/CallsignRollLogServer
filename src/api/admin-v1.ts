@@ -3,6 +3,12 @@ import Database from 'better-sqlite3';
 import { Response, Router } from 'express';
 import { requireAdminElevation } from '../admin/elevation';
 import { appendGovernanceAudit } from '../admin/governance-audit';
+import {
+  generateRegistrationInviteCode,
+  hashRegistrationInviteCode,
+  isValidRegistrationInviteCode,
+  normalizeRegistrationInviteCode,
+} from '../auth/registration-invite';
 import { usernameIdentity } from '../auth/username-identity';
 import { normalizeStableId } from '../collaboration/access';
 import {
@@ -42,6 +48,8 @@ interface OverviewRow {
 
 interface SettingsRow {
   registration_enabled: number;
+  registration_invite_required: number;
+  registration_fixed_invite_hash: string | null;
 }
 
 interface UserRow {
@@ -379,8 +387,25 @@ function registrationEnabled(value: number): boolean {
   return value === 1;
 }
 
+function registrationInviteRequired(value: number): boolean {
+  if (value !== 0 && value !== 1) {
+    throw new AppError(
+      500,
+      'SERVER_SETTINGS_INVALID',
+      'Server registration invitation setting is invalid',
+    );
+  }
+  return value === 1;
+}
+
 function settingsDto(row: SettingsRow) {
-  return { registrationEnabled: registrationEnabled(row.registration_enabled) };
+  return {
+    registrationEnabled: registrationEnabled(row.registration_enabled),
+    registrationInviteRequired: registrationInviteRequired(
+      row.registration_invite_required,
+    ),
+    registrationFixedInviteConfigured: Boolean(row.registration_fixed_invite_hash),
+  };
 }
 
 function userDto(row: UserRow) {
@@ -578,7 +603,11 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
   router.get('/settings', (_req, res, next) => {
     try {
       const row = database()
-        .prepare('SELECT registration_enabled FROM server_settings WHERE id = 1')
+        .prepare(
+          `SELECT registration_enabled, registration_invite_required,
+                  registration_fixed_invite_hash
+           FROM server_settings WHERE id = 1`,
+        )
         .get() as SettingsRow | undefined;
       res.json(settingsDto(requireSettingsRow(row)));
     } catch (error) {
@@ -589,11 +618,50 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
   router.patch('/settings', (req: V1AuthRequest, res, next) => {
     try {
       const body = requireJsonObject(req.body);
-      rejectUnknownKeys(body, ['registrationEnabled', 'reason']);
-      if (typeof body.registrationEnabled !== 'boolean') {
+      rejectUnknownKeys(body, [
+        'registrationEnabled',
+        'registrationInviteRequired',
+        'registrationFixedInviteCode',
+        'reason',
+      ]);
+      const hasEnabled = body.registrationEnabled !== undefined;
+      const hasInviteRequired = body.registrationInviteRequired !== undefined;
+      const hasFixedCode = body.registrationFixedInviteCode !== undefined;
+      if (!hasEnabled && !hasInviteRequired && !hasFixedCode) {
+        throw validationError('At least one registration setting must be provided');
+      }
+      if (hasEnabled && typeof body.registrationEnabled !== 'boolean') {
         throw validationError('registrationEnabled must be a boolean', {
           field: 'registrationEnabled',
         });
+      }
+      if (
+        hasInviteRequired &&
+        typeof body.registrationInviteRequired !== 'boolean'
+      ) {
+        throw validationError('registrationInviteRequired must be a boolean', {
+          field: 'registrationInviteRequired',
+        });
+      }
+      let fixedInviteHash: string | null | undefined;
+      if (hasFixedCode) {
+        const raw = body.registrationFixedInviteCode;
+        if (raw === null || raw === '') {
+          fixedInviteHash = null;
+        } else if (
+          typeof raw !== 'string' ||
+          !isValidRegistrationInviteCode(raw)
+        ) {
+          throw validationError(
+            'registrationFixedInviteCode must be 6-64 letters or digits',
+            { field: 'registrationFixedInviteCode' },
+          );
+        } else {
+          fixedInviteHash = hashRegistrationInviteCode(
+            runtimeConfig,
+            normalizeRegistrationInviteCode(raw),
+          );
+        }
       }
       const reason = requireString(body, 'reason', { min: 3, max: 500 });
 
@@ -613,29 +681,43 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
           return { ...replay, replay: true } satisfies WriteResult;
         }
 
+        const selectSettings = `SELECT registration_enabled,
+          registration_invite_required, registration_fixed_invite_hash
+          FROM server_settings WHERE id = 1`;
         const previous = requireSettingsRow(
-          db.prepare('SELECT registration_enabled FROM server_settings WHERE id = 1')
-            .get() as SettingsRow | undefined,
+          db.prepare(selectSettings).get() as SettingsRow | undefined,
         );
-        const previousValue = registrationEnabled(previous.registration_enabled);
-        if (previousValue !== body.registrationEnabled) {
-          const update = db
-            .prepare('UPDATE server_settings SET registration_enabled = ? WHERE id = 1')
-            .run(body.registrationEnabled ? 1 : 0);
-          if (update.changes !== 1) {
-            throw new AppError(
-              500,
-              'SERVER_SETTINGS_MISSING',
-              'Server settings are not initialized',
-            );
-          }
+        const before = settingsDto(previous);
+        if (hasEnabled) {
+          db.prepare(
+            'UPDATE server_settings SET registration_enabled = ? WHERE id = 1',
+          ).run(body.registrationEnabled ? 1 : 0);
+        }
+        if (hasInviteRequired) {
+          db.prepare(
+            'UPDATE server_settings SET registration_invite_required = ? WHERE id = 1',
+          ).run(body.registrationInviteRequired ? 1 : 0);
+        }
+        if (fixedInviteHash !== undefined) {
+          db.prepare(
+            'UPDATE server_settings SET registration_fixed_invite_hash = ? WHERE id = 1',
+          ).run(fixedInviteHash);
+        }
+        const after = settingsDto(
+          requireSettingsRow(
+            db.prepare(selectSettings).get() as SettingsRow | undefined,
+          ),
+        );
+        const changed = JSON.stringify(before) !== JSON.stringify(after);
+        if (changed) {
           insertAuditEvent(db, {
             action: 'settings.registration.updated',
             actorUserId: req.auth!.userId,
             requestId: getRequestId(req),
             mutationId,
-            before: { registrationEnabled: previousValue },
-            after: { registrationEnabled: body.registrationEnabled },
+            before,
+            after,
+            details: { fixedInviteCodeChanged: fixedInviteHash !== undefined },
             occurredAt: new Date().toISOString(),
           });
           appendGovernanceAudit(db, {
@@ -646,12 +728,13 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
             targetType: 'server',
             targetId: 'primary',
             reason,
-            before: { registrationEnabled: previousValue },
-            after: { registrationEnabled: body.registrationEnabled },
+            before,
+            after,
+            details: { fixedInviteCodeChanged: fixedInviteHash !== undefined },
           });
         }
 
-        const response = { registrationEnabled: body.registrationEnabled };
+        const response = after;
         storeResponse(db, {
           mutationId,
           userId: req.auth!.userId,
@@ -662,6 +745,189 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
         return { status: 200, body: response, replay: false } satisfies WriteResult;
       });
       sendWriteResult(res, updateSettings.immediate());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/registration-invites', (req: V1AuthRequest, res, next) => {
+    try {
+      const db = database();
+      requireCurrentAdmin(db, req);
+      const rows = db.prepare(`
+        SELECT ri.id, ri.created_at, ri.used_at, ri.revoked_at,
+               u.username AS used_by_username
+        FROM registration_invites ri
+        LEFT JOIN users u ON u.id = ri.used_by
+        ORDER BY ri.created_at DESC
+        LIMIT 100
+      `).all() as Array<{
+        id: string;
+        created_at: string;
+        used_at: string | null;
+        revoked_at: string | null;
+        used_by_username: string | null;
+      }>;
+      res.json({
+        items: rows.map((row) => ({
+          id: row.id,
+          createdAt: row.created_at,
+          usedAt: row.used_at,
+          usedByUsername: row.used_by_username,
+          revokedAt: row.revoked_at,
+          status: row.revoked_at
+            ? 'revoked'
+            : row.used_at
+              ? 'used'
+              : 'unused',
+        })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/registration-invites', (req: V1AuthRequest, res, next) => {
+    try {
+      const body = requireJsonObject(req.body);
+      rejectUnknownKeys(body, ['reason']);
+      const reason = requireString(body, 'reason', { min: 3, max: 500 });
+      const mutationId = requireIdempotencyKey(req);
+      const requestHash = computeRequestHash(req.method, req.baseUrl + req.path, body);
+      const db = database();
+      const createInvite = db.transaction(() => {
+        requireCurrentAdmin(db, req);
+        requireAdminElevation(db, runtimeConfig, req);
+        const replay = readStoredResponse(
+          db,
+          mutationId,
+          req.auth!.userId,
+          requestHash,
+        );
+        if (replay) {
+          return { ...replay, replay: true } satisfies WriteResult;
+        }
+        let code = generateRegistrationInviteCode();
+        let hash = hashRegistrationInviteCode(runtimeConfig, code);
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const exists = db
+            .prepare('SELECT 1 FROM registration_invites WHERE code_hash = ?')
+            .get(hash);
+          if (!exists) break;
+          code = generateRegistrationInviteCode();
+          hash = hashRegistrationInviteCode(runtimeConfig, code);
+        }
+        const id = randomUUID();
+        const now = new Date().toISOString();
+        db.prepare(`
+          INSERT INTO registration_invites (id, code_hash, created_by, created_at)
+          VALUES (?, ?, ?, ?)
+        `).run(id, hash, req.auth!.userId, now);
+        insertAuditEvent(db, {
+          action: 'settings.registration.updated',
+          actorUserId: req.auth!.userId,
+          requestId: getRequestId(req),
+          mutationId,
+          details: { operation: 'registration_invite.created', inviteId: id },
+          occurredAt: now,
+        });
+        appendGovernanceAudit(db, {
+          action: 'server.registration.updated',
+          actorUserId: req.auth!.userId,
+          requestId: getRequestId(req),
+          mutationId,
+          targetType: 'server',
+          targetId: 'primary',
+          reason,
+          details: { operation: 'registration_invite.created', inviteId: id },
+        });
+        const response = { id, code, createdAt: now };
+        storeResponse(db, {
+          mutationId,
+          userId: req.auth!.userId,
+          requestHash,
+          status: 201,
+          body: response,
+        });
+        return { status: 201, body: response, replay: false } satisfies WriteResult;
+      });
+      sendWriteResult(res, createInvite.immediate());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete('/registration-invites/:id', (req: V1AuthRequest, res, next) => {
+    try {
+      const inviteId = normalizeStableId(req.params.id, 'registrationInviteId');
+      const body = requireJsonObject(req.body);
+      rejectUnknownKeys(body, ['reason']);
+      const reason = requireString(body, 'reason', { min: 3, max: 500 });
+      const mutationId = requireIdempotencyKey(req);
+      const requestHash = computeRequestHash(req.method, req.baseUrl + req.path, body);
+      const db = database();
+      const revokeInvite = db.transaction(() => {
+        requireCurrentAdmin(db, req);
+        requireAdminElevation(db, runtimeConfig, req);
+        const replay = readStoredResponse(
+          db,
+          mutationId,
+          req.auth!.userId,
+          requestHash,
+        );
+        if (replay) {
+          return { ...replay, replay: true } satisfies WriteResult;
+        }
+        const invite = db
+          .prepare(
+            `SELECT id, used_at, revoked_at FROM registration_invites WHERE id = ?`,
+          )
+          .get(inviteId) as
+          | { id: string; used_at: string | null; revoked_at: string | null }
+          | undefined;
+        if (!invite) {
+          throw new AppError(404, 'REGISTRATION_INVITE_NOT_FOUND', 'Registration invitation not found');
+        }
+        if (invite.used_at) {
+          throw new AppError(409, 'REGISTRATION_INVITE_USED', 'Registration invitation was already used');
+        }
+        if (invite.revoked_at) {
+          throw new AppError(409, 'REGISTRATION_INVITE_REVOKED', 'Registration invitation is already revoked');
+        }
+        const now = new Date().toISOString();
+        db.prepare(`
+          UPDATE registration_invites SET revoked_at = ?, revoked_by = ?
+          WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL
+        `).run(now, req.auth!.userId, inviteId);
+        insertAuditEvent(db, {
+          action: 'settings.registration.updated',
+          actorUserId: req.auth!.userId,
+          requestId: getRequestId(req),
+          mutationId,
+          details: { operation: 'registration_invite.revoked', inviteId },
+          occurredAt: now,
+        });
+        appendGovernanceAudit(db, {
+          action: 'server.registration.updated',
+          actorUserId: req.auth!.userId,
+          requestId: getRequestId(req),
+          mutationId,
+          targetType: 'server',
+          targetId: 'primary',
+          reason,
+          details: { operation: 'registration_invite.revoked', inviteId },
+        });
+        const response = { id: inviteId, status: 'revoked' };
+        storeResponse(db, {
+          mutationId,
+          userId: req.auth!.userId,
+          requestHash,
+          status: 200,
+          body: response,
+        });
+        return { status: 200, body: response, replay: false } satisfies WriteResult;
+      });
+      sendWriteResult(res, revokeInvite.immediate());
     } catch (error) {
       next(error);
     }
