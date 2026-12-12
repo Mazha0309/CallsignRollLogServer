@@ -19,6 +19,7 @@ import { Avatar, Button, Drawer, Dropdown, Layout, Menu, Space, Tooltip, type Me
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import { FilingFooter } from './FilingFooter';
 import { useUnsavedChanges } from './UnsavedChangesProvider';
 import { usePreferences } from '../PreferencesContext';
 import { useI18n } from '../useI18n';
@@ -132,6 +133,7 @@ export function AppShell({ admin = false }: { admin?: boolean }) {
           </div>
         </Layout.Header>
         <Layout.Content className="shell-content"><Outlet /></Layout.Content>
+        <footer className="portal-footer"><FilingFooter /></footer>
       </Layout>
     </Layout>
   );

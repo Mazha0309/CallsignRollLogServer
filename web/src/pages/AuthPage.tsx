@@ -3,6 +3,7 @@ import { Alert, Button, Card, Form, Input, Segmented, Space, Typography } from '
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import { FilingFooter } from '../components/FilingFooter';
 import { ApiError, authApi, serverApi } from '../api';
 import { usePreferences } from '../PreferencesContext';
 import { useI18n } from '../useI18n';
@@ -111,6 +112,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
             {mode === 'register' && <Link to="/bootstrap">{t('auth.bootstrap')}</Link>}
           </Space>}
         </Card>
+        <FilingFooter />
       </main>
     </div>
   );

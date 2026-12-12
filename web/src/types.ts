@@ -566,6 +566,11 @@ export interface PublicLiveshareVisitor {
   } | null;
 }
 
+export interface FilingFooterItem {
+  text: string;
+  href: string;
+}
+
 export interface ServerInfo {
   serverInstanceId?: string;
   serverVersion?: string;
@@ -573,6 +578,7 @@ export interface ServerInfo {
   protocolVersion?: number;
   registrationEnabled?: boolean;
   registrationInviteRequired?: boolean;
+  filingFooter?: FilingFooterItem[];
   features?: string[];
   capabilities?: Record<string, boolean>;
 }

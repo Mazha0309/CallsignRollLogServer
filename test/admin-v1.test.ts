@@ -403,7 +403,7 @@ describe('v1 server administration API', { concurrency: false }, () => {
       headers,
     });
     assert.equal(first.status, 200, first.text);
-    assert.deepEqual(first.body, { registrationEnabled: true, registrationInviteRequired: false, registrationFixedInviteConfigured: false });
+    assert.deepEqual(first.body, { registrationEnabled: true, registrationInviteRequired: false, registrationFixedInviteConfigured: false, filingFooter: [] });
 
     db.prepare("UPDATE users SET role = 'user' WHERE id = 'alpha-admin'").run();
     try {
@@ -470,7 +470,7 @@ describe('v1 server administration API', { concurrency: false }, () => {
     const initial = await request('/api/v1/admin/settings', { token });
     assert.equal(initial.status, 200, initial.text);
     assertNoStore(initial);
-    assert.deepEqual(initial.body, { registrationEnabled: true, registrationInviteRequired: false, registrationFixedInviteConfigured: false });
+    assert.deepEqual(initial.body, { registrationEnabled: true, registrationInviteRequired: false, registrationFixedInviteConfigured: false, filingFooter: [] });
 
     const invalidBodies: Array<[unknown, number, string, boolean]> = [
       [{}, 422, 'VALIDATION_FAILED', true],
@@ -479,7 +479,7 @@ describe('v1 server administration API', { concurrency: false }, () => {
       [{ registrationEnabled: 1 }, 422, 'VALIDATION_FAILED', true],
       [{ registrationEnabled: null }, 422, 'VALIDATION_FAILED', true],
       [{ registrationEnabled: false, reason: 'Valid audit reason', unexpected: true }, 422, 'VALIDATION_FAILED', true],
-      [{ registrationEnabled: false, registrationInviteRequired: false, registrationFixedInviteConfigured: false }, 422, 'VALIDATION_FAILED', true],
+      [{ registrationEnabled: false, registrationInviteRequired: false, registrationFixedInviteConfigured: false, filingFooter: [] }, 422, 'VALIDATION_FAILED', true],
       [{ registrationEnabled: false, reason: 'x' }, 422, 'VALIDATION_FAILED', true],
       // express.json() rejects a top-level JSON primitive before route middleware runs,
       // while the app-level control-plane middleware still marks the response no-store.
@@ -529,7 +529,7 @@ describe('v1 server administration API', { concurrency: false }, () => {
     });
     assert.equal(patched.status, 200, patched.text);
     assertNoStore(patched);
-    assert.deepEqual(patched.body, { registrationEnabled: false, registrationInviteRequired: false, registrationFixedInviteConfigured: false });
+    assert.deepEqual(patched.body, { registrationEnabled: false, registrationInviteRequired: false, registrationFixedInviteConfigured: false, filingFooter: [] });
     assert.deepEqual(settingsRow(), {
       registration_enabled: 0,
       instance_id: instanceId,
@@ -559,7 +559,7 @@ describe('v1 server administration API', { concurrency: false }, () => {
 
     const readBack = await request('/api/v1/admin/settings', { token });
     assert.equal(readBack.status, 200, readBack.text);
-    assert.deepEqual(readBack.body, { registrationEnabled: false, registrationInviteRequired: false, registrationFixedInviteConfigured: false });
+    assert.deepEqual(readBack.body, { registrationEnabled: false, registrationInviteRequired: false, registrationFixedInviteConfigured: false, filingFooter: [] });
 
     const restored = await request('/api/v1/admin/settings', {
       method: 'PATCH',
@@ -568,7 +568,7 @@ describe('v1 server administration API', { concurrency: false }, () => {
       headers: elevatedMutationHeaders(`restore-settings-${randomUUID()}`),
     });
     assert.equal(restored.status, 200, restored.text);
-    assert.deepEqual(restored.body, { registrationEnabled: true, registrationInviteRequired: false, registrationFixedInviteConfigured: false });
+    assert.deepEqual(restored.body, { registrationEnabled: true, registrationInviteRequired: false, registrationFixedInviteConfigured: false, filingFooter: [] });
     assert.deepEqual(settingsRow(), {
       registration_enabled: 1,
       instance_id: instanceId,

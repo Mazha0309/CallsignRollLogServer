@@ -721,10 +721,16 @@ async function downloadGetFile(
   }
 }
 
+export interface FilingFooterItem {
+  text: string;
+  href: string;
+}
+
 export interface AdminSettings {
   registrationEnabled: boolean;
   registrationInviteRequired: boolean;
   registrationFixedInviteConfigured: boolean;
+  filingFooter: FilingFooterItem[];
 }
 
 export type AdminSettingsUpdate = Partial<
@@ -766,6 +772,16 @@ export const adminApi = {
   revokeRegistrationInvite: (id: string, reason: string) =>
     unwrap(api.delete<{ id: string; status: 'revoked' }>(
       `/admin/registration-invites/${encodeURIComponent(id)}`,
+      { data: { reason } },
+    )),
+  saveFilingFooter: (html: string, reason: string) =>
+    unwrap(api.put<{ filingFooter: FilingFooterItem[] }>(
+      '/admin/filing-footer',
+      { html, reason },
+    )),
+  clearFilingFooter: (reason: string) =>
+    unwrap(api.delete<{ filingFooter: FilingFooterItem[] }>(
+      '/admin/filing-footer',
       { data: { reason } },
     )),
   users: (params: { page: number; pageSize: number; q?: string; role?: string }) =>

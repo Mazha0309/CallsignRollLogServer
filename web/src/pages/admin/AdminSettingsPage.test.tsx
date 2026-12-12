@@ -109,6 +109,18 @@ const mount = () => render(
   </PreferencesProvider>,
 );
 
+it('renders invitation and filing settings in the security tab', async () => {
+  const user = userEvent.setup();
+  mount();
+
+  await user.click(await screen.findByRole('tab', { name: '安全与登录' }));
+  expect(await screen.findByText('需要邀请码')).toBeTruthy();
+  expect(screen.getByText('备案页脚')).toBeTruthy();
+  expect(screen.getByText('尚未设置备案页脚')).toBeTruthy();
+  expect(screen.getByText('生成邀请码')).toBeTruthy();
+  expect(screen.getByPlaceholderText(/<a href=/)).toBeTruthy();
+});
+
 it('shows where values came from and saves only the current group', async () => {
   const user = userEvent.setup();
   mount();

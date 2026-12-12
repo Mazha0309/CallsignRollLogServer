@@ -4,6 +4,10 @@ import { Response, Router } from 'express';
 import { requireAdminElevation } from '../admin/elevation';
 import { appendGovernanceAudit } from '../admin/governance-audit';
 import {
+  parseFilingFooterHtml,
+  parseStoredFilingFooter,
+} from '../admin/filing-footer';
+import {
   generateRegistrationInviteCode,
   hashRegistrationInviteCode,
   isValidRegistrationInviteCode,
@@ -50,6 +54,7 @@ interface SettingsRow {
   registration_enabled: number;
   registration_invite_required: number;
   registration_fixed_invite_hash: string | null;
+  filing_footer_json: string | null;
 }
 
 interface UserRow {
@@ -405,6 +410,7 @@ function settingsDto(row: SettingsRow) {
       row.registration_invite_required,
     ),
     registrationFixedInviteConfigured: Boolean(row.registration_fixed_invite_hash),
+    filingFooter: parseStoredFilingFooter(row.filing_footer_json),
   };
 }
 
@@ -605,7 +611,7 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
       const row = database()
         .prepare(
           `SELECT registration_enabled, registration_invite_required,
-                  registration_fixed_invite_hash
+                  registration_fixed_invite_hash, filing_footer_json
            FROM server_settings WHERE id = 1`,
         )
         .get() as SettingsRow | undefined;
@@ -682,7 +688,8 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
         }
 
         const selectSettings = `SELECT registration_enabled,
-          registration_invite_required, registration_fixed_invite_hash
+          registration_invite_required, registration_fixed_invite_hash,
+          filing_footer_json
           FROM server_settings WHERE id = 1`;
         const previous = requireSettingsRow(
           db.prepare(selectSettings).get() as SettingsRow | undefined,
@@ -928,6 +935,130 @@ export function createAdminV1Router(dependencies: AdminV1Dependencies = {}): Rou
         return { status: 200, body: response, replay: false } satisfies WriteResult;
       });
       sendWriteResult(res, revokeInvite.immediate());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.put('/filing-footer', (req: V1AuthRequest, res, next) => {
+    try {
+      const body = requireJsonObject(req.body);
+      rejectUnknownKeys(body, ['html', 'reason']);
+      const html = requireString(body, 'html', { min: 1, max: 262_144 });
+      const items = parseFilingFooterHtml(html);
+      const reason = requireString(body, 'reason', { min: 3, max: 500 });
+      const mutationId = requireIdempotencyKey(req);
+      const requestHash = computeRequestHash(req.method, req.baseUrl + req.path, body);
+      const db = database();
+      const update = db.transaction(() => {
+        requireCurrentAdmin(db, req);
+        requireAdminElevation(db, runtimeConfig, req);
+        const replay = readStoredResponse(
+          db,
+          mutationId,
+          req.auth!.userId,
+          requestHash,
+        );
+        if (replay) {
+          return { ...replay, replay: true } satisfies WriteResult;
+        }
+        const previous = db
+          .prepare('SELECT filing_footer_json FROM server_settings WHERE id = 1')
+          .get() as { filing_footer_json: string | null } | undefined;
+        if (!previous) {
+          throw new AppError(
+            500,
+            'SERVER_SETTINGS_MISSING',
+            'Server settings are not initialized',
+          );
+        }
+        const before = parseStoredFilingFooter(previous.filing_footer_json);
+        db.prepare(
+          'UPDATE server_settings SET filing_footer_json = ? WHERE id = 1',
+        ).run(JSON.stringify(items));
+        appendGovernanceAudit(db, {
+          action: 'server.filing_footer.updated',
+          actorUserId: req.auth!.userId,
+          requestId: getRequestId(req),
+          mutationId,
+          targetType: 'server',
+          targetId: 'primary',
+          reason,
+          before: { filingFooter: before },
+          after: { filingFooter: items },
+        });
+        const response = { filingFooter: items };
+        storeResponse(db, {
+          mutationId,
+          userId: req.auth!.userId,
+          requestHash,
+          status: 200,
+          body: response,
+        });
+        return { status: 200, body: response, replay: false } satisfies WriteResult;
+      });
+      sendWriteResult(res, update.immediate());
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete('/filing-footer', (req: V1AuthRequest, res, next) => {
+    try {
+      const body = requireJsonObject(req.body);
+      rejectUnknownKeys(body, ['reason']);
+      const reason = requireString(body, 'reason', { min: 3, max: 500 });
+      const mutationId = requireIdempotencyKey(req);
+      const requestHash = computeRequestHash(req.method, req.baseUrl + req.path, body);
+      const db = database();
+      const update = db.transaction(() => {
+        requireCurrentAdmin(db, req);
+        requireAdminElevation(db, runtimeConfig, req);
+        const replay = readStoredResponse(
+          db,
+          mutationId,
+          req.auth!.userId,
+          requestHash,
+        );
+        if (replay) {
+          return { ...replay, replay: true } satisfies WriteResult;
+        }
+        const previous = db
+          .prepare('SELECT filing_footer_json FROM server_settings WHERE id = 1')
+          .get() as { filing_footer_json: string | null } | undefined;
+        if (!previous) {
+          throw new AppError(
+            500,
+            'SERVER_SETTINGS_MISSING',
+            'Server settings are not initialized',
+          );
+        }
+        const before = parseStoredFilingFooter(previous.filing_footer_json);
+        db.prepare(
+          'UPDATE server_settings SET filing_footer_json = NULL WHERE id = 1',
+        ).run();
+        appendGovernanceAudit(db, {
+          action: 'server.filing_footer.updated',
+          actorUserId: req.auth!.userId,
+          requestId: getRequestId(req),
+          mutationId,
+          targetType: 'server',
+          targetId: 'primary',
+          reason,
+          before: { filingFooter: before },
+          after: { filingFooter: [] },
+        });
+        const response = { filingFooter: [] };
+        storeResponse(db, {
+          mutationId,
+          userId: req.auth!.userId,
+          requestHash,
+          status: 200,
+          body: response,
+        });
+        return { status: 200, body: response, replay: false } satisfies WriteResult;
+      });
+      sendWriteResult(res, update.immediate());
     } catch (error) {
       next(error);
     }

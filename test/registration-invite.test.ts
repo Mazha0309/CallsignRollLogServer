@@ -151,6 +151,37 @@ after(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
+test('filing footer HTML is parsed, exposed and cleared', async () => {
+  const html =
+    '<a href="https://beian.miit.gov.cn/">浙ICP备12345678号</a>';
+  const saved = await request('/api/v1/admin/filing-footer', {
+    method: 'PUT',
+    token: accessToken(),
+    elevated: true,
+    body: { html, reason: 'Add the filing footer' },
+  });
+  assert.equal(saved.status, 200, saved.text);
+  assert.deepEqual(saved.body.filingFooter, [
+    { text: '浙ICP备12345678号', href: 'https://beian.miit.gov.cn/' },
+  ]);
+
+  const info = await request('/api/v1/server-info');
+  assert.deepEqual(info.body.filingFooter, [
+    { text: '浙ICP备12345678号', href: 'https://beian.miit.gov.cn/' },
+  ]);
+
+  const cleared = await request('/api/v1/admin/filing-footer', {
+    method: 'DELETE',
+    token: accessToken(),
+    elevated: true,
+    body: { reason: 'Remove the filing footer' },
+  });
+  assert.equal(cleared.status, 200, cleared.text);
+  assert.deepEqual(cleared.body.filingFooter, []);
+  const after = await request('/api/v1/server-info');
+  assert.deepEqual(after.body.filingFooter, []);
+});
+
 test('invitation mode gates registration and accepts fixed and one-time codes', async () => {
   const fixedCode = 'FIXEDCODE123';
   const enabled = await updateRegistration({

@@ -84,6 +84,8 @@ type Pending =
   | { kind: 'registration'; values: RegistrationForm }
   | { kind: 'generateInvite' }
   | { kind: 'revokeInvite'; id: string }
+  | { kind: 'saveFilingFooter'; html: string }
+  | { kind: 'clearFilingFooter' }
   | { kind: 'deleteKey' };
 
 const INVITE_STATUS_KEYS: Record<RegistrationInvite['status'], TranslationKey> = {
@@ -166,6 +168,7 @@ export default function AdminSettingsPage() {
   const [registrationDirty, setRegistrationDirty] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [generatedInviteCode, setGeneratedInviteCode] = useState<string | null>(null);
+  const [filingHtml, setFilingHtml] = useState('');
 
   const anyDirty = Object.values(dirty).some(Boolean) || registrationDirty;
   const dirtyRef = useRef(anyDirty);
@@ -256,6 +259,17 @@ export default function AdminSettingsPage() {
     } else if (pending.kind === 'revokeInvite') {
       await adminApi.revokeRegistrationInvite(pending.id, reason);
       invites.reload();
+    } else if (pending.kind === 'saveFilingFooter') {
+      const result = await adminApi.saveFilingFooter(pending.html, reason);
+      basic.setData((previous) => previous
+        ? { ...previous, filingFooter: result.filingFooter }
+        : previous);
+      setFilingHtml('');
+    } else if (pending.kind === 'clearFilingFooter') {
+      const result = await adminApi.clearFilingFooter(reason);
+      basic.setData((previous) => previous
+        ? { ...previous, filingFooter: result.filingFooter }
+        : previous);
     } else if (pending.kind === 'deleteKey') {
       await adminApi.removeLlmCredential(reason);
       llmCredential.reload();
@@ -388,6 +402,44 @@ export default function AdminSettingsPage() {
               )}
             />
           </AsyncContent>
+        </Card>
+        <Card size="small" title={t('settings.filingFooter')} style={{ marginBottom: 16 }}>
+          <Typography.Paragraph type="secondary">{t('settings.filingFooterHint')}</Typography.Paragraph>
+          {basic.data?.filingFooter?.length ? (
+            <Space direction="vertical" size={2} style={{ marginBottom: 12 }}>
+              {basic.data.filingFooter.map((item) => (
+                <a key={`${item.text}-${item.href}`} href={item.href} target="_blank" rel="noreferrer">{item.text}</a>
+              ))}
+            </Space>
+          ) : (
+            <Typography.Paragraph type="secondary">{t('settings.filingFooterEmpty')}</Typography.Paragraph>
+          )}
+          <Typography.Text strong>{t('settings.filingFooterCode')}</Typography.Text>
+          <Input.TextArea
+            key="filing-footer-code-input"
+            rows={4}
+            value={filingHtml}
+            onChange={(event) => setFilingHtml(event.target.value)}
+            placeholder={t('settings.filingFooterCodePlaceholder')}
+            spellCheck={false}
+            style={{ marginTop: 8, fontFamily: 'monospace' }}
+          />
+          <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
+            {t('settings.filingFooterCodeHint')}
+          </Typography.Paragraph>
+          <Space style={{ marginTop: 4 }}>
+            <Button
+              disabled={!filingHtml.trim()}
+              onClick={() => openPending({ kind: 'saveFilingFooter', html: filingHtml })}
+            >
+              {t('settings.saveFilingFooter')}
+            </Button>
+            {basic.data?.filingFooter?.length ? (
+              <Button danger onClick={() => openPending({ kind: 'clearFilingFooter' })}>
+                {t('settings.clearFilingFooter')}
+              </Button>
+            ) : null}
+          </Space>
         </Card>
         {operationalForm('security', <>
           <Form.Item name="accessTokenTtlSeconds" label={label('accessTokenTtlSeconds', t('settings.accessTokenTtl'))} rules={[{ required: true }]}>
@@ -528,7 +580,11 @@ export default function AdminSettingsPage() {
         ? t('settings.generateInvite')
         : pending?.kind === 'revokeInvite'
           ? t('settings.revokeInvite')
-          : t('common.save')}
+          : pending?.kind === 'saveFilingFooter'
+            ? t('settings.saveFilingFooter')
+            : pending?.kind === 'clearFilingFooter'
+              ? t('settings.clearFilingFooter')
+              : t('common.save')}
       onCancel={() => setPending(null)}
       onSubmit={submit}
     >
@@ -537,6 +593,12 @@ export default function AdminSettingsPage() {
       )}
       {pending?.kind === 'revokeInvite' && (
         <Alert type="warning" showIcon message={t('settings.revokeInviteHint')} style={{ marginBottom: 16 }} />
+      )}
+      {pending?.kind === 'saveFilingFooter' && (
+        <Alert type="info" showIcon message={t('settings.filingFooterHint')} style={{ marginBottom: 16 }} />
+      )}
+      {pending?.kind === 'clearFilingFooter' && (
+        <Alert type="warning" showIcon message={t('settings.clearFilingFooterHint')} style={{ marginBottom: 16 }} />
       )}
       {pending?.kind === 'deleteKey' && (
         <Alert type="warning" showIcon message={t('settings.deleteLlmKeyHint')} style={{ marginBottom: 16 }} />

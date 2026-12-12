@@ -2484,6 +2484,14 @@ const migrations: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 37,
+    name: 'filing_footer',
+    checksum: checksum('37', 'filing_footer', 'filing-footer-json:v1'),
+    up(db) {
+      addColumnIfMissing(db, 'server_settings', 'filing_footer_json', 'TEXT');
+    },
+  },
 ];
 
 function validateMigrationDefinitions(): void {
