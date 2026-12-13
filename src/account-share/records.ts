@@ -22,12 +22,16 @@ export function mutateSharedRecord(db: Database.Database, input: {
 }): StoredResponse {
   const { body } = input;
   const operation = body.operation;
-  if (operation !== 'create' && operation !== 'update' && operation !== 'delete') {
-    throw new AppError(422, 'VALIDATION_FAILED', 'Only record create, update and delete are allowed');
+  if (operation !== 'create' && operation !== 'update' &&
+      operation !== 'delete' && operation !== 'restore') {
+    throw new AppError(422, 'VALIDATION_FAILED', 'Only record create, update, delete and restore are allowed');
   }
   rejectUnknownKeys(body, ['grantId', 'syncId', 'operation',
     input.source === 'personal' ? 'expectedRevision' : 'baseVersion',
-    ...(operation === 'create' ? ['value'] : operation === 'update' ? ['patch'] : [])]);
+    ...(operation === 'create' ? ['value'] : operation === 'update' ? ['patch'] : operation === 'restore' ? ['confirm'] : [])]);
+  if (operation === 'restore' && body.confirm !== true) {
+    throw new AppError(422, 'VALIDATION_FAILED', 'Record restore requires confirm: true');
+  }
   const grantId = normalizeStableId(body.grantId, 'grantId');
   const syncId = normalizeStableId(body.syncId, 'syncId');
   const revision = input.source === 'personal' ? body.expectedRevision : body.baseVersion;
@@ -82,14 +86,25 @@ export function mutateSharedRecord(db: Database.Database, input: {
         } as PersonalSnapshotLog;
         snapshot.logs.push(log);
       } else {
-        if (!current || current.session_id !== input.sessionId || current.deleted_at) {
+        if (!current || current.session_id !== input.sessionId) {
           throw new AppError(404, 'NOT_FOUND', 'Record not found in this shared session');
         }
-        log = current;
-        if (operation === 'delete') log.deleted_at = now;
-        else {
-          const patch = canonicalLogPatch(body.patch);
-          Object.assign(log, Object.fromEntries(Object.entries(patch).map(([key, value]) => [columns[key as keyof typeof columns], value])));
+        if (operation === 'restore') {
+          if (!current.deleted_at) {
+            throw new AppError(409, 'VERSION_CONFLICT', 'Record is not deleted');
+          }
+          log = current;
+          log.deleted_at = null;
+        } else {
+          if (current.deleted_at) {
+            throw new AppError(404, 'NOT_FOUND', 'Record not found in this shared session');
+          }
+          log = current;
+          if (operation === 'delete') log.deleted_at = now;
+          else {
+            const patch = canonicalLogPatch(body.patch);
+            Object.assign(log, Object.fromEntries(Object.entries(patch).map(([key, value]) => [columns[key as keyof typeof columns], value])));
+          }
         }
         log.updated_at = now;
         log.source_device_id = `shared:${input.actorUserId}`;
@@ -105,7 +120,7 @@ export function mutateSharedRecord(db: Database.Database, input: {
       payload = { record: log, snapshotRevision: Number(revision) + 1 };
     }
     appendAccountShareAudit(db, {
-      action: operation === 'create' ? 'account_share.log_created' : operation === 'update' ? 'account_share.log_updated' : 'account_share.log_deleted',
+      action: operation === 'create' ? 'account_share.log_created' : operation === 'update' ? 'account_share.log_updated' : operation === 'restore' ? 'account_share.log_restored' : 'account_share.log_deleted',
       actorUserId: input.actorUserId, targetUserId: owner, grantId,
       sessionId: input.sessionId, requestId: input.requestId, mutationId: input.mutationId,
       after: { source: input.source, syncId, operation }, occurredAt: new Date().toISOString(),
