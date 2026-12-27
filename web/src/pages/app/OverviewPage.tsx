@@ -19,9 +19,7 @@ import { useI18n } from '../../useI18n';
 import type { AccountSessionSummary } from '../../types';
 
 function openRoute(row: AccountSessionSummary) {
-  return row.source === 'shared'
-    ? `/app/sessions/shared/${row.sharedSource ?? 'collaboration'}/${encodeURIComponent(row.sessionId)}?grantId=${encodeURIComponent(row.grantId ?? '')}`
-    : `/app/sessions/${row.source}/${encodeURIComponent(row.sessionId)}`;
+  return `/app/sessions/${row.source}/${encodeURIComponent(row.sessionId)}`;
 }
 
 export default function OverviewPage() {
@@ -29,40 +27,17 @@ export default function OverviewPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const state = useAsync(async () => {
-    const [catalog, shared, archives] = await Promise.all([
+    const [catalog, archives] = await Promise.all([
       accountApi.allSessionCatalog(),
-      accountApi.sharedSessions(),
       archiveApi.list({ page: 1, pageSize: 1 }),
     ]);
-    const sharedItems: AccountSessionSummary[] = shared.items.map((row) => ({
-      source: 'shared',
-      sessionId: row.sessionId,
-      title: row.title,
-      status: row.status as AccountSessionSummary['status'],
-      role: row.canEditLogs ? 'editor' : 'viewer',
-      ownerUserId: row.grantorUserId,
-      ownerUsername: row.grantorUsername,
-      logCount: row.logCount,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      closedAt: row.closedAt,
-      deletedAt: row.deletedAt,
-      snapshotRevision: null,
-      sharedSource: row.source,
-      grantId: row.grantId,
-    }));
     const collaboration = catalog.filter((row) => row.source === 'collaboration');
     const personal = catalog.filter((row) => row.source === 'personal');
-    const merged = [...new Map([...catalog, ...sharedItems].map((row) => [
-      row.source === 'shared'
-        ? `shared:${row.sharedSource}:${row.ownerUserId}:${row.sessionId}:${row.grantId ?? ''}`
-        : `${row.source}:${row.ownerUserId}:${row.sessionId}`,
-      row,
-    ])).values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const merged = [...catalog].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return {
       collaborationCount: collaboration.length,
       personalCount: personal.length,
-      sharedCount: sharedItems.length,
+      activeCount: collaboration.filter((row) => row.status === 'active').length,
       archiveCount: archives.total,
       recent: merged.slice(0, 6),
     };
@@ -87,8 +62,8 @@ export default function OverviewPage() {
             <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/sessions?tab=personal')}>
               <Statistic title={t('overview.personalCount')} value={state.data.personalCount} prefix={<CloudOutlined />} />
             </Card>
-            <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/sessions?tab=shared')}>
-              <Statistic title={t('overview.sharedCount')} value={state.data.sharedCount} prefix={<ShareAltOutlined />} />
+            <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/sessions?tab=collaboration')}>
+              <Statistic title={t('overview.activeCollaborations')} value={state.data.activeCount} prefix={<ShareAltOutlined />} />
             </Card>
             <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/public-archives')}>
               <Statistic title={t('overview.publicCount')} value={state.data.archiveCount} prefix={<GlobalOutlined />} />
@@ -128,7 +103,7 @@ export default function OverviewPage() {
                   <List.Item actions={[<Button key="open" type="text" icon={<EyeOutlined />} onClick={() => navigate(openRoute(item))}>{t('sessions.open')}</Button>]}>
                     <List.Item.Meta
                       title={<span className="session-title-row">{item.title}<SessionSourceTag source={item.source} /><SessionStatusTag status={item.status} />{item.role && <SessionRoleTag role={item.role} />}</span>}
-                      description={<>{item.source === 'shared' ? `${t('sharing.grantor')}: ${item.ownerUsername} · ` : ''}{t('sessions.logCount', { count: item.logCount })} · {new Date(item.updatedAt).toLocaleString(locale)}</>}
+                      description={<>{t('sessions.logCount', { count: item.logCount })} · {new Date(item.updatedAt).toLocaleString(locale)}</>}
                     />
                   </List.Item>
                 )}

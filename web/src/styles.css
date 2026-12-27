@@ -77,7 +77,7 @@ button, input, textarea, select { font: inherit; }
 .session-mobile-title .ant-typography:first-child { flex: 1 1 160px; overflow-wrap: anywhere; }
 .table-card .ant-card-body { padding: 0; }
 .table-card .ant-table-wrapper { overflow: hidden; }
-.table-card .ant-table-cell { white-space: nowrap; }
+.table-card .ant-table-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .table-card .ant-table-cell.table-wrap-cell { white-space: normal; }
 .table-card > .ant-card-head .ant-card-head-wrapper { gap: 12px; }
 .table-card > .ant-card-head .ant-card-head-title { overflow: visible; }
@@ -233,6 +233,7 @@ button, input, textarea, select { font: inherit; }
   text-align: center;
 }
 
+.mobile-record-list { padding: 12px 12px 4px; }
 .mobile-record-list .ant-list-item { padding: 0 0 12px; border-block-end: 0; }
 .mobile-record-card { width: 100%; }
 .mobile-record-card .ant-card-body { padding: 14px; }
@@ -273,3 +274,36 @@ button, input, textarea, select { font: inherit; }
 .panel-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 .overview-stat-card { cursor: pointer; }
 .overview-action-card { cursor: pointer; height: 100%; }
+
+.workspace-card > .ant-card-head .ant-card-head-title { white-space: normal; }
+.workspace-card-title { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.workspace-card-subtitle { margin-top: 2px; color: var(--app-muted); font-size: 13px; font-weight: 400; line-height: 1.5; white-space: normal; }
+.workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--app-border); }
+.workspace-toolbar-spacer { flex: 1 1 auto; }
+.workspace-empty-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-top: 1px solid var(--app-border); }
+.session-list-tabs { padding: 4px 20px 0; }
+.session-list-tabs .ant-tabs-nav { margin-bottom: 0; }
+.session-tab-hint { padding: 4px 20px 12px !important; border-bottom: 1px solid var(--app-border); margin: 0 !important; }
+.session-settings-stack { width: 100%; max-width: 860px; }
+.session-settings-stack > .ant-space-item { width: 100%; }
+.session-settings-stack .ant-descriptions-item-label { white-space: nowrap; }
+.owner-gate-card .ant-card-body { padding: 20px; }
+.danger-zone-card { border-color: color-mix(in srgb, #ff4d4f 35%, var(--app-border)); }
+@media (max-width: 767px) {
+  .workspace-toolbar { display: grid; grid-template-columns: 1fr; padding: 12px 16px; }
+  .workspace-toolbar .table-toolbar-search { width: 100%; }
+  .workspace-toolbar .ant-select { width: 100% !important; }
+  .workspace-toolbar-spacer { display: none; }
+  .session-list-tabs { padding: 0 12px; }
+  .session-tab-hint { padding: 4px 16px 12px !important; }
+  .workspace-empty-footer { padding: 12px 16px; }
+}
+
+.session-meta .ant-typography { white-space: nowrap; }
+.mobile-record-meta { color: var(--app-muted); font-size: 12px; overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .detail-tabs .ant-tabs-tab { padding: 8px 7px; }
+  .detail-tabs .ant-tabs-tab + .ant-tabs-tab { margin-left: 4px !important; }
+  .detail-tabs .ant-tabs-nav { margin-bottom: 12px; }
+}

@@ -364,7 +364,7 @@ test('server info advertises dictionary sharing and unknown callers get 404', as
   try {
     const info = await fetch(`${base}/api/v1/server-info`);
     const body = await info.json() as { features: string[] };
-    assert.ok(body.features.includes('accountShareDictionary'));
+    assert.ok(!body.features.includes('accountShareDictionary'));
     const token = jwt.sign(
       { type: 'access', role: 'user', jti: randomUUID(), av: 1 },
       JWT_SECRET,

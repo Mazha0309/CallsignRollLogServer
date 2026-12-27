@@ -2,7 +2,9 @@
 
 账号对账号的申请制只读共享。共享不是个人云对拷，也不是自动成为协作成员。词库联想和呼号一键复用是同一条授权上的可选开关，见 [Account Share Dictionary API v1](account-share-dictionary-api-v1.md)。
 
-能力位：`GET /api/v1/server-info` 的 `features` 含 `accountSessionSharing`。
+> 已从 WebUI 与客户端入口移除：`GET /api/v1/server-info` 不再返回 `accountSessionSharing`、`accountShareDictionary`、`batchSessionSharing`、`personalSharePromotion`。以下接口仅为旧数据与旧客户端兼容保留，新客户端不应再展示该功能。
+
+能力位（已移除，仅历史记录）：`GET /api/v1/server-info` 的 `features` 曾含 `accountSessionSharing`。
 
 所有写操作要求 `Idempotency-Key`。未知 JSON 字段返回 `422 VALIDATION_FAILED`。响应 `Cache-Control: no-store`。
 

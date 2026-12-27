@@ -18,7 +18,6 @@ const PersonalSessionDetailPage = lazy(() => import('./pages/app/PersonalSession
 const AccountPage = lazy(() => import('./pages/app/AccountPage'));
 const ConnectPage = lazy(() => import('./pages/ConnectPage'));
 const FriendsPage = lazy(() => import('./pages/app/FriendsPage'));
-const SharedSessionDetailPage = lazy(() => import('./pages/app/SharedSessionDetailPage'));
 const PersonalCloudPage = lazy(() => import('./pages/app/PersonalCloudPage'));
 const PublicHubPage = lazy(() => import('./pages/app/PublicHubPage'));
 const PublicArchiveListDetailPage = lazy(() => import('./pages/app/PublicArchiveListDetailPage'));
@@ -71,10 +70,10 @@ function AppRoutes() {
         <Route path="sessions/collaboration/:sessionId" element={<SessionDetailPage />} />
         <Route path="sessions/personal/:sessionId" element={<PersonalSessionDetailPage />} />
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
-        <Route path="sessions/shared/:source/:sessionId" element={<SharedSessionDetailPage />} />
+        <Route path="sessions/shared/:source/:sessionId" element={<Navigate to="/app/sessions" replace />} />
         <Route path="friends" element={<FriendsPage />} />
-        <Route path="sharing" element={<Navigate to="/app/friends?tab=account" replace />} />
-        <Route path="legacy-sharing" element={<Navigate to="/app/friends?tab=account" replace />} />
+        <Route path="sharing" element={<Navigate to="/app/friends" replace />} />
+        <Route path="legacy-sharing" element={<Navigate to="/app/friends" replace />} />
         <Route path="personal-cloud" element={<PersonalCloudPage />} />
         <Route path="public-archives" element={<PublicHubPage />} />
         <Route path="public-archives/:listId" element={<PublicArchiveListDetailPage />} />

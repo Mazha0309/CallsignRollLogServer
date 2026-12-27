@@ -1,21 +1,21 @@
-import { EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Checkbox, Input, List, Select, Space, Table, Tabs, Typography } from 'antd';
+import { EyeOutlined, LinkOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button, Card, Checkbox, Input, Select, Space, Tabs, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { accountApi } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { AsyncContent } from '../../components/AsyncContent';
 import { PageHeader } from '../../components/PageHeader';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { SessionRoleTag, SessionSourceTag, SessionStatusTag } from '../../components/SessionBadges';
 import { useAsync } from '../../hooks/useAsync';
-import { useMobileLayout } from '../../hooks/useMobileLayout';
 import { useI18n } from '../../useI18n';
 import type { AccountSessionSummary } from '../../types';
 
-type SessionTab = 'all' | 'collaboration' | 'personal' | 'shared';
+type SessionTab = 'all' | 'collaboration' | 'personal';
 
 function parseTab(value: string | null): SessionTab {
-  return value === 'collaboration' || value === 'personal' || value === 'shared' ? value : 'all';
+  return value === 'collaboration' || value === 'personal' ? value : 'all';
 }
 
 export default function SessionsPage() {
@@ -26,7 +26,6 @@ export default function SessionsPage() {
 function SessionHistory() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const mobile = useMobileLayout();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = parseTab(searchParams.get('tab'));
   const [input, setInput] = useState('');
@@ -42,7 +41,7 @@ function SessionHistory() {
   }, [requestedTab]);
   useEffect(() => {
     setPage(1);
-    if (tab === 'personal' || tab === 'shared') setRole(undefined);
+    if (tab === 'personal') setRole(undefined);
   }, [tab]);
   const changeTab = (next: SessionTab) => {
     setTab(next);
@@ -61,54 +60,18 @@ function SessionHistory() {
     role: tab === 'all' || tab === 'collaboration' ? role : undefined,
     includeDeleted: includeDeleted || undefined,
   }), [query, tab, status, role, includeDeleted]);
-  const shared = useAsync(() => accountApi.sharedSessions(), []);
-  const needsShared = tab === 'all' || tab === 'shared';
-  const ownedItems = catalog.data ?? [];
-  const sharedItems: AccountSessionSummary[] = (shared.data?.items ?? []).map((row): AccountSessionSummary => ({
-    source: 'shared',
-    sessionId: row.sessionId,
-    title: row.title,
-    status: row.status as AccountSessionSummary['status'],
-    role: row.canEditLogs ? 'editor' : 'viewer',
-    ownerUserId: row.grantorUserId,
-    ownerUsername: row.grantorUsername,
-    logCount: row.logCount,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-    closedAt: row.closedAt,
-    deletedAt: row.deletedAt,
-    snapshotRevision: null,
-    sharedSource: row.source,
-    grantId: row.grantId,
-  })).filter(row => (!status || row.status === status)
-    && (!query || `${row.title} ${row.ownerUsername} ${row.sessionId}`.toLowerCase().includes(query.toLowerCase()))
-    && (!role || row.role === role));
-  const merged = tab === 'shared' ? sharedItems : tab === 'all' ? [...ownedItems, ...sharedItems] : ownedItems;
-  const items = [...new Map(merged.map(row => [
-    row.source === 'shared'
-      ? `${row.sharedSource}:${row.ownerUserId}:${row.sessionId}`
-      : `${row.source}:${row.ownerUserId}:${row.sessionId}`,
-    row,
-  ])).values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const open = (row: AccountSessionSummary) => navigate(
-    row.source === 'shared'
-      ? `/app/sessions/shared/${row.sharedSource ?? 'collaboration'}/${encodeURIComponent(row.sessionId)}?grantId=${encodeURIComponent(row.grantId ?? '')}`
-      : `/app/sessions/${row.source}/${encodeURIComponent(row.sessionId)}`,
-  );
+  const items = [...(catalog.data ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const open = (row: AccountSessionSummary) => navigate(`/app/sessions/${row.source}/${encodeURIComponent(row.sessionId)}`);
 
   const hint = tab === 'collaboration' ? t('sessions.hintCollaboration')
     : tab === 'personal' ? t('sessions.hintPersonal')
-      : tab === 'shared' ? t('sessions.hintShared')
-        : t('sessions.hintAll');
+      : t('sessions.hintAll');
   const emptyDescription = tab === 'collaboration' ? t('sessions.emptyCollaboration')
     : tab === 'personal' ? t('sessions.emptyPersonal')
-      : tab === 'shared' ? t('sessions.emptyShared')
-        : t('sessions.emptyAll');
-  const emptyAction = tab === 'shared'
-    ? <Button onClick={() => navigate('/app/friends?tab=account')}>{t('sessions.goSharing')}</Button>
-    : tab === 'personal'
-      ? <Button onClick={() => navigate('/app/personal-cloud')}>{t('sessions.goPersonalCloud')}</Button>
-      : <Button type="primary" onClick={() => navigate('/connect')}>{t('sessions.connectClient')}</Button>;
+      : t('sessions.emptyAll');
+  const emptyAction = tab === 'personal'
+    ? <Button onClick={() => navigate('/app/personal-cloud')}>{t('sessions.goPersonalCloud')}</Button>
+    : <Button type="primary" onClick={() => navigate('/connect')}>{t('sessions.connectClient')}</Button>;
 
   const roleLabel = (row: AccountSessionSummary) =>
     row.role ? <SessionRoleTag role={row.role} /> : t('sessionSource.personalOwner');
@@ -124,7 +87,6 @@ function SessionHistory() {
           <SessionSourceTag source={row.source} />
         </Space>
         <div className="session-row-meta">
-          {row.source === 'shared' ? `${t('sharing.grantor')}: ${row.ownerUsername} · ` : ''}
           {t('sessions.logCount', { count: row.logCount })}
         </div>
       </div>,
@@ -142,8 +104,26 @@ function SessionHistory() {
     },
   ];
 
-  const filters = (
-    <Space className="table-toolbar" wrap>
+  return <>
+    <PageHeader
+      title={t('sessions.unifiedTitle')}
+      description={t('sessions.unifiedDescription')}
+      actions={<Space wrap><Button type="primary" icon={<LinkOutlined />} onClick={() => navigate('/connect')}>{t('sessions.connectClient')}</Button><Button icon={<ReloadOutlined />} onClick={catalog.reload}>{t('common.refresh')}</Button></Space>}
+    />
+    <Card className="surface table-card session-list-card">
+      <div className="session-list-tabs">
+        <Tabs
+          activeKey={tab}
+          onChange={(key) => changeTab(key as SessionTab)}
+          items={[
+            { key: 'all', label: t('sessions.tabAll') },
+            { key: 'collaboration', label: t('sessions.tabCollaboration') },
+            { key: 'personal', label: t('sessions.tabPersonal') },
+          ]}
+        />
+      </div>
+      <Typography.Paragraph type="secondary" className="session-tab-hint">{hint}</Typography.Paragraph>
+      <div className="workspace-toolbar">
       <Input.Search
         className="table-toolbar-search"
         allowClear
@@ -184,89 +164,51 @@ function SessionHistory() {
       <Checkbox checked={includeDeleted} onChange={(event) => setIncludeDeleted(event.target.checked)}>
         {t('logs.includeDeleted')}
       </Checkbox>
-    </Space>
-  );
 
-  return <>
-    <PageHeader
-      title={t('sessions.unifiedTitle')}
-      description={t('sessions.unifiedDescription')}
-      actions={<Space wrap><Button onClick={() => navigate('/app/friends?tab=account')}>{t('sharing.title')}</Button><Button icon={<ReloadOutlined />} onClick={() => { catalog.reload(); shared.reload(); }}>{t('common.refresh')}</Button></Space>}
-    />
-    <Card className="surface session-tabs-card" styles={{ body: { paddingBottom: 8 } }}>
-      <Tabs
-        activeKey={tab}
-        onChange={(key) => changeTab(key as SessionTab)}
-        items={[
-          { key: 'all', label: t('sessions.tabAll') },
-          { key: 'collaboration', label: t('sessions.tabCollaboration') },
-          { key: 'personal', label: t('sessions.tabPersonal') },
-          { key: 'shared', label: t('sessions.tabShared') },
-        ]}
-      />
-      <Typography.Paragraph type="secondary" className="session-tab-hint">{hint}</Typography.Paragraph>
-    </Card>
-    <Card className="surface table-card" title={filters}>
+      </div>
       <AsyncContent
-        loading={catalog.loading || (needsShared && shared.loading)}
-        error={catalog.error ?? (needsShared ? shared.error : null)}
-        empty={!catalog.loading && !(needsShared && shared.loading) && items.length === 0}
+        loading={catalog.loading}
+        error={catalog.error}
+        empty={!catalog.loading && items.length === 0}
         emptyDescription={emptyDescription}
         emptyAction={emptyAction}
-        onRetry={() => { catalog.reload(); shared.reload(); }}
+        onRetry={catalog.reload}
       >
-        {mobile ? (
-          <List<AccountSessionSummary>
-            className="session-mobile-list"
-            dataSource={items}
-            pagination={{
-              current: page,
-              pageSize,
-              total: items.length,
-              showSizeChanger: false,
-              onChange: (next) => setPage(next),
-            }}
-            renderItem={(row) => (
-              <List.Item>
-                <Card className="session-mobile-card" size="small">
-                  <Space orientation="vertical" size={10} style={{ width: '100%' }}>
-                    <div className="session-mobile-title">
-                      <Typography.Text strong>{row.title}</Typography.Text>
-                      <SessionSourceTag source={row.source} />
-                    </div>
-                    <Space size={4} wrap>
-                      <SessionStatusTag status={row.status} />
-                      {roleLabel(row)}
-                    </Space>
-                    <div className="session-row-meta">
-                      {row.source === 'shared' ? `${t('sharing.grantor')}: ${row.ownerUsername} · ` : ''}
-                      {t('sessions.logCount', { count: row.logCount })}
-                      {' · '}
-                      {new Date(row.updatedAt).toLocaleString(locale)}
-                    </div>
-                    <Button type="primary" block icon={<EyeOutlined />} onClick={() => open(row)}>
-                      {t('sessions.open')}
-                    </Button>
-                  </Space>
-                </Card>
-              </List.Item>
-            )}
-          />
-        ) : (
-          <Table<AccountSessionSummary>
-            rowKey={(row) => `${row.source}:${row.sharedSource}:${row.ownerUserId}:${row.sessionId}`}
-            columns={columns}
-            dataSource={items}
-            pagination={{
-              current: page,
-              pageSize,
-              total: items.length,
-              showSizeChanger: true,
-              onChange: (next, size) => { setPage(next); setPageSize(size); },
-            }}
-            scroll={{ x: 860 }}
-          />
-        )}
+        <ResponsiveTable<AccountSessionSummary>
+          rowKey={(row) => `${row.source}:${row.ownerUserId}:${row.sessionId}`}
+          columns={columns}
+          dataSource={items}
+          scroll={{ x: 760 }}
+          mobileCard={(row) => (
+            <Card size="small" className="mobile-record-card">
+              <Space orientation="vertical" size={10} style={{ width: '100%' }}>
+                <div className="session-mobile-title">
+                  <Typography.Text strong>{row.title}</Typography.Text>
+                  <SessionSourceTag source={row.source} />
+                </div>
+                <Space size={4} wrap>
+                  <SessionStatusTag status={row.status} />
+                  {roleLabel(row)}
+                </Space>
+                <div className="session-row-meta">
+                  {t('sessions.logCount', { count: row.logCount })}
+                  {' · '}
+                  {new Date(row.updatedAt).toLocaleString(locale)}
+                </div>
+                <Button type="primary" block icon={<EyeOutlined />} onClick={() => open(row)}>
+                  {t('sessions.open')}
+                </Button>
+              </Space>
+            </Card>
+          )}
+          pagination={{
+            current: page,
+            pageSize,
+            total: items.length,
+            showSizeChanger: true,
+            onChange: (next, size) => { setPage(next); setPageSize(size); },
+          }}
+        />
       </AsyncContent>
     </Card>
   </>;

@@ -77,23 +77,21 @@ function ReadOnlyLogs({ sessionId, loadLogs }: {
     sort: 'timeDesc',
   }), [sessionId, page, pageSize, search, includeDeleted]);
   const columns = [
-    { title: t('common.time'), dataIndex: 'time', width: 178, fixed: 'left' as const, render: (value: string) => timestamp(value, locale) },
-    { title: t('logs.callsign'), dataIndex: 'callsign', width: 115, fixed: 'left' as const, render: (value: string, row: LogRecord) => <Space><Typography.Text strong>{value}</Typography.Text>{row.deletedAt && <Tag color="red">{t('session.deleted')}</Tag>}</Space> },
-    { title: t('logs.controller'), dataIndex: 'controller', width: 110 },
-    { title: t('logs.rstSent'), dataIndex: 'rstSent', width: 88, render: (value: string | null) => value ?? '—' },
-    { title: t('logs.rstRcvd'), dataIndex: 'rstRcvd', width: 88, render: (value: string | null) => value ?? '—' },
-    { title: t('logs.qth'), dataIndex: 'qth', width: 150, ellipsis: true, render: (value: string | null) => value ?? '—' },
-    { title: t('logs.device'), dataIndex: 'device', width: 135, ellipsis: true, render: (value: string | null) => value ?? '—' },
-    { title: t('logs.power'), dataIndex: 'power', width: 90, render: (value: string | null) => value ?? '—' },
-    { title: t('logs.antenna'), dataIndex: 'antenna', width: 130, ellipsis: true, render: (value: string | null) => value ?? '—' },
-    { title: t('logs.height'), dataIndex: 'height', width: 90, render: (value: string | null) => value ?? '—' },
-    { title: t('logs.remarks'), dataIndex: 'remarks', width: 220, ellipsis: true, render: (value: string | null) => value ?? '—' },
+    { title: t('common.time'), dataIndex: 'time', width: 170, render: (value: string) => timestamp(value, locale) },
+    { title: t('logs.callsign'), dataIndex: 'callsign', width: 110, render: (value: string, row: LogRecord) => <Space size={4} wrap><Typography.Text strong>{value}</Typography.Text>{row.deletedAt && <Tag color="red">{t('session.deleted')}</Tag>}</Space> },
+    { title: t('logs.controller'), dataIndex: 'controller', width: 100 },
+    { title: t('logs.rstCombined'), key: 'rst', width: 120, render: (_: unknown, row: LogRecord) => `${row.rstSent ?? '—'} / ${row.rstRcvd ?? '—'}` },
+    { title: t('logs.qth'), dataIndex: 'qth', ellipsis: true, render: (value: string | null) => value ?? '—' },
+    { title: t('logs.device'), dataIndex: 'device', ellipsis: true, render: (value: string | null) => value ?? '—' },
+    { title: t('logs.remarks'), dataIndex: 'remarks', ellipsis: true, render: (value: string | null) => value ?? '—' },
   ];
   return <>
-    <Alert showIcon type="info" message={t('personalSession.readonlyHint')} style={{ marginBottom: 12 }} />
     <Card
-      className="surface table-card"
-      title={<Space className="table-toolbar" wrap>
+      className="surface table-card workspace-card"
+      title={<div><div className="workspace-card-title">{t('sessions.logs')}</div><div className="workspace-card-subtitle">{t('personalSession.readonlyHint')}</div></div>}
+      extra={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>}
+    >
+      <div className="workspace-toolbar">
         <Input.Search
           className="table-toolbar-search"
           allowClear
@@ -104,15 +102,37 @@ function ReadOnlyLogs({ sessionId, loadLogs }: {
         <Checkbox checked={includeDeleted} onChange={(event) => { setPage(1); setIncludeDeleted(event.target.checked); }}>
           {t('logs.includeDeleted')}
         </Checkbox>
-      </Space>}
-      extra={<Button type="text" icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>}
-    >
-      <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
+      </div>
+      <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} emptyDescription={search ? t('logs.searchEmpty') : t('logs.empty')} onRetry={state.reload}>
         <ResponsiveTable<LogRecord>
           rowKey="syncId"
           dataSource={state.data?.items ?? []}
           columns={columns}
-          scroll={{ x: 1450 }}
+          scroll={{ x: 900 }}
+          mobileCard={(row) => {
+            const equipment = [row.device, row.power, row.antenna, row.height].filter(Boolean).join(' · ');
+            return <Card size="small" className="mobile-record-card"><Space orientation="vertical" size={8} style={{ width: '100%' }}>
+              <Space wrap><Typography.Text strong>{row.callsign}</Typography.Text><Typography.Text type="secondary">{timestamp(row.time, locale)}</Typography.Text>{row.deletedAt && <Tag color="red">{t('session.deleted')}</Tag>}</Space>
+              <div className="mobile-record-meta">{row.controller} · RST {row.rstSent ?? '—'} / {row.rstRcvd ?? '—'}</div>
+              {(row.qth || equipment || row.remarks) && <div className="mobile-record-fields">
+                {row.qth && <div className="mobile-record-field"><span className="mobile-record-label">{t('logs.qth')}</span><span className="mobile-record-value">{row.qth}</span></div>}
+                {equipment && <div className="mobile-record-field"><span className="mobile-record-label">{t('logs.device')}</span><span className="mobile-record-value">{equipment}</span></div>}
+                {row.remarks && <div className="mobile-record-field"><span className="mobile-record-label">{t('logs.remarks')}</span><span className="mobile-record-value">{row.remarks}</span></div>}
+              </div>}
+            </Space></Card>;
+          }}
+          expandable={{
+            expandedRowRender: (row) => <Descriptions column={{ xs: 1, sm: 2 }} size="small" items={[
+              { key: 'rstSent', label: t('logs.rstSent'), children: row.rstSent ?? '—' },
+              { key: 'rstRcvd', label: t('logs.rstRcvd'), children: row.rstRcvd ?? '—' },
+              { key: 'qth', label: t('logs.qth'), children: row.qth ?? '—' },
+              { key: 'device', label: t('logs.device'), children: row.device ?? '—' },
+              { key: 'power', label: t('logs.power'), children: row.power ?? '—' },
+              { key: 'antenna', label: t('logs.antenna'), children: row.antenna ?? '—' },
+              { key: 'height', label: t('logs.height'), children: row.height ?? '—' },
+              { key: 'remarks', label: t('logs.remarks'), children: row.remarks ?? '—' },
+            ]} />,
+          }}
           pagination={{
             current: page,
             pageSize,

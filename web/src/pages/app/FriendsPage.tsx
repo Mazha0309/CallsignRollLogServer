@@ -12,7 +12,6 @@ import { FriendSearch } from '../../components/FriendSearch';
 import { SessionJoinSettings } from '../../components/SessionJoinSettings';
 import type { FriendSession, SocialRequest } from '../../social-types';
 import { subscribeSocialUpdates } from '../../social-realtime';
-import { AccountSharingPanel } from './SharingPage';
 
 export default function FriendsPage() {
   const { user } = useAuth();
@@ -31,7 +30,7 @@ function FriendWorkspace() {
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState<FriendSession | null>(null);
   const requestedTab = searchParams.get('tab');
-  const validTab = requestedTab === 'messages' || requestedTab === 'sessions' || requestedTab === 'account' ? requestedTab : 'friends';
+  const validTab = requestedTab === 'messages' || requestedTab === 'sessions' ? requestedTab : 'friends';
   const [tab, setTab] = useState(validTab);
   useEffect(() => { setTab(validTab); }, [validTab]);
   const changeTab = (next: string) => {
@@ -140,7 +139,6 @@ function FriendWorkspace() {
               }} />
           </Card>
         </div> },
-        { key: 'account', label: t('nav.sharing'), children: <AccountSharingPanel /> },
       ]} />
     </AsyncContent>
     <Modal open={!!invite} title={invite?.title} confirmLoading={busy} onCancel={() => { if (!busy) setInvite(null); }} onOk={async () => {

@@ -2,7 +2,9 @@
 
 账号会话共享上的只读词库联想和呼号一键复用。设计见 [共享词库与一键复用设计](superpowers/specs/2026-10-16-account-share-dictionary-design.md)。
 
-能力位：`GET /api/v1/server-info` 的 `features` 含 `accountShareDictionary`。没有该能力位的服务器不接受这个字段；客户端必须省略它，不能靠试探 `422`。
+> 已从 WebUI 与客户端入口移除：`GET /api/v1/server-info` 不再返回 `accountShareDictionary`。以下接口仅为兼容保留。
+
+能力位（已移除，仅历史记录）：`GET /api/v1/server-info` 的 `features` 曾含 `accountShareDictionary`。没有该能力位的服务器不接受这个字段；客户端必须省略它，不能靠试探 `422`。
 
 两个读取接口都要求普通 Access Token，不能使用公开 Live Share token。响应 `Cache-Control: no-store`。未知 JSON 字段仍返回 `422 VALIDATION_FAILED`。
 
