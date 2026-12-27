@@ -1,9 +1,10 @@
 import { ArrowLeftOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Checkbox, Input, Select, Space, Table, Typography } from 'antd';
+import { Button, Card, Checkbox, Input, Select, Space, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { adminApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { SessionRoleTag, SessionSourceTag, SessionStatusTag } from '../../components/SessionBadges';
 import { useAsync } from '../../hooks/useAsync';
@@ -67,7 +68,7 @@ export default function AdminAccountSessionsPage() {
       <Checkbox checked={includeDeleted} onChange={(event) => setIncludeDeleted(event.target.checked)}>{t('logs.includeDeleted')}</Checkbox>
     </Space>}>
       <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !catalog?.items.length} onRetry={state.reload}>
-        <Table<AccountSessionSummary>
+        <ResponsiveTable<AccountSessionSummary>
           rowKey={(row) => `${row.source}:${row.sessionId}`}
           dataSource={catalog?.items ?? []}
           scroll={{ x: 1100 }}

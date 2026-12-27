@@ -19,7 +19,6 @@ import {
   Progress,
   Space,
   Statistic,
-  Table,
   Tag,
   Typography,
   message,
@@ -29,6 +28,7 @@ import { useNavigate } from 'react-router-dom';
 import { adminApi } from '../../api';
 import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import type {
@@ -343,7 +343,7 @@ export default function OperationsPage() {
           title={t('admin.liveShareDetails')}
           extra={<Typography.Text type="secondary">{t('admin.metricsUpdatedAt', { time: formatTimestamp(liveShare.generatedAt, locale) })}</Typography.Text>}
         >
-          <Table<PublicLiveshareStatItem>
+          <ResponsiveTable<PublicLiveshareStatItem>
             rowKey="publicShareId"
             dataSource={liveShare.items}
             size="middle"

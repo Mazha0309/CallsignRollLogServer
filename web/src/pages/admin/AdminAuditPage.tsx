@@ -1,8 +1,9 @@
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Collapse, Descriptions, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { Button, Card, Collapse, Descriptions, Input, Select, Space, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { adminApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import type { AuditEvent } from '../../types';
@@ -64,7 +65,7 @@ export default function AdminAuditPage() {
       />
     </Space>}>
       <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-        <Table<AuditEvent>
+        <ResponsiveTable<AuditEvent>
           rowKey="auditEventId"
           dataSource={state.data?.items ?? []}
           pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }}

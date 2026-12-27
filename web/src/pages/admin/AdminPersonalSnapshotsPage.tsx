@@ -6,11 +6,12 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, Input, Table, Tabs, Typography } from 'antd';
+import { Alert, Button, Card, Input, Tabs, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import type {
@@ -70,7 +71,7 @@ export default function AdminPersonalSnapshotsPage() {
     />
     {dataset === 'records' ? <Card className="surface table-card" title={search}>
       <AsyncContent loading={recordsState.loading} error={recordsState.error} empty={!recordsState.loading && !recordsState.data?.items.length} onRetry={recordsState.reload}>
-        <Table<AdminPersonalSnapshotItem>
+        <ResponsiveTable<AdminPersonalSnapshotItem>
           rowKey={(row) => row.user.id}
           dataSource={recordsState.data?.items ?? []}
           scroll={{ x: 980 }}
@@ -93,7 +94,7 @@ export default function AdminPersonalSnapshotsPage() {
       </AsyncContent>
     </Card> : <Card className="surface table-card" title={search}>
       <AsyncContent loading={dictionariesState.loading} error={dictionariesState.error} empty={!dictionariesState.loading && !dictionariesState.data?.items.length} onRetry={dictionariesState.reload}>
-        <Table<AdminPersonalDictionarySnapshotItem>
+        <ResponsiveTable<AdminPersonalDictionarySnapshotItem>
           rowKey={(row) => row.user.id}
           dataSource={dictionariesState.data?.items ?? []}
           scroll={{ x: 1040 }}

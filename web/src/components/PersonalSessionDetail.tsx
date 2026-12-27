@@ -14,7 +14,6 @@ import {
   Input,
   Space,
   Statistic,
-  Table,
   Tabs,
   Tag,
   Typography,
@@ -22,6 +21,7 @@ import {
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { AsyncContent } from './AsyncContent';
+import { ResponsiveTable } from './ResponsiveTable';
 import { PageHeader } from './PageHeader';
 import { SessionSourceTag, SessionStatusTag } from './SessionBadges';
 import { ExcelExportActions } from './ExcelExportActions';
@@ -108,7 +108,7 @@ function ReadOnlyLogs({ sessionId, loadLogs }: {
       extra={<Button type="text" icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>}
     >
       <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-        <Table<LogRecord>
+        <ResponsiveTable<LogRecord>
           rowKey="syncId"
           dataSource={state.data?.items ?? []}
           columns={columns}

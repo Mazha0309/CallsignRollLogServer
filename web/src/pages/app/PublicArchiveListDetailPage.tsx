@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { ApiError, archiveApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import { useMobileLayout } from '../../hooks/useMobileLayout';
@@ -79,7 +80,7 @@ export default function PublicArchiveListDetailPage() {
           <Typography.Paragraph type="secondary">{kind === 'members' ? t('archives.membersHint') : t('archives.sourcesHint')}</Typography.Paragraph>
           <Space.Compact style={{ width: '100%', marginBottom: 12 }}><Select showSearch value={candidateKind === kind ? candidateId[kind] : undefined} filterOption={false} onSearch={(value) => { setCandidateKind(kind); setCandidateQuery(value); setCandidateId((current) => ({ ...current, [kind]: undefined })); }} onChange={(value) => { setCandidateKind(kind); setCandidateId((current) => ({ ...current, [kind]: value })); }} options={(candidateKind === kind ? candidates.data?.items ?? [] : []).map((item) => ({ value: item.userId, label: item.username }))} placeholder={t('archives.searchAccounts')} /><Button disabled={!candidateId[kind]} onClick={() => void mutate(() => kind === 'members' ? archiveApi.addMember(listId, candidateId.members!) : archiveApi.addSource(listId, candidateId.sources!))}>{t('archives.add')}</Button></Space.Compact>
           <Space.Compact style={{ width: '100%', marginBottom: 12 }}><Input aria-label={t('archives.addByExactUsername')} value={username[kind]} onChange={(event) => setUsername((current) => ({ ...current, [kind]: event.target.value }))} /><Button disabled={!username[kind].trim()} onClick={() => void mutate(async () => { if (kind === 'members') await archiveApi.addMemberByUsername(listId, username.members.trim()); else await archiveApi.addSourceByUsername(listId, username.sources.trim()); setUsername((current) => ({ ...current, [kind]: '' })); })}>{t('archives.addUsername')}</Button></Space.Compact>
-          <Table<PublicArchiveListUser> rowKey="userId" size="small" dataSource={rows} pagination={false} columns={[{ title: t('archives.username'), dataIndex: 'username' }, { title: t('common.actions'), render: (_: unknown, row) => <Button danger onClick={() => void mutate(() => kind === 'members' ? archiveApi.removeMember(listId, row.userId) : archiveApi.removeSource(listId, row.userId))}>{t('common.delete')}</Button> }]} />
+          <ResponsiveTable<PublicArchiveListUser> rowKey="userId" size="small" dataSource={rows} pagination={false} columns={[{ title: t('archives.username'), dataIndex: 'username' }, { title: t('common.actions'), render: (_: unknown, row) => <Button danger onClick={() => void mutate(() => kind === 'members' ? archiveApi.removeMember(listId, row.userId) : archiveApi.removeSource(listId, row.userId))}>{t('common.delete')}</Button> }]} />
         </Card>;
         return <Space orientation="vertical" size="large" style={{ width: '100%' }}>
           <Card className="surface">

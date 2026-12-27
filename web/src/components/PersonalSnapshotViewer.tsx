@@ -1,9 +1,10 @@
 import { DownloadOutlined, EyeOutlined, SearchOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Card, Descriptions, Empty, Input, Space, Statistic, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Descriptions, Empty, Input, Space, Statistic, Tag, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { PersonalSnapshotDownload, PersonalSnapshotLog, PersonalSnapshotOwner, PersonalSnapshotSession } from '../types';
 import { useI18n } from '../useI18n';
 import { filterPersonalLogs, filterPersonalSessions } from '../utils/personalCloud';
+import { ResponsiveTable } from './ResponsiveTable';
 
 function timestamp(value: string | null, locale: string): string {
   if (!value) return '—';
@@ -92,7 +93,7 @@ export function PersonalSnapshotViewer({ owner, personalSnapshot, admin, onExpor
       <Typography.Paragraph className="table-card-intro" type="secondary">
         {t('personalCloud.exportDatabaseV7Hint')}
       </Typography.Paragraph>
-      {visibleSessions.length === 0 ? <div className="empty-state"><Empty description={t('personalCloud.noMatchingSessions')} /></div> : <Table<PersonalSnapshotSession>
+      {visibleSessions.length === 0 ? <div className="empty-state"><Empty description={t('personalCloud.noMatchingSessions')} /></div> : <ResponsiveTable<PersonalSnapshotSession>
         rowKey="session_id"
         dataSource={visibleSessions}
         scroll={{ x: 850 }}
@@ -111,7 +112,7 @@ export function PersonalSnapshotViewer({ owner, personalSnapshot, admin, onExpor
       className="surface table-card"
       title={<div className="personal-log-heading"><div><div>{t('personalCloud.logDetails')}</div>{selectedSession && <Typography.Text type="secondary">{selectedSession.title}</Typography.Text>}</div><Input className="table-toolbar-search" allowClear prefix={<SearchOutlined />} value={logQuery} onChange={(event) => setLogQuery(event.target.value)} placeholder={t('personalCloud.searchLogs')} /></div>}
     >
-      {!selectedSession ? <div className="empty-state"><Empty description={t('personalCloud.selectSession')} /></div> : <Table<PersonalSnapshotLog>
+      {!selectedSession ? <div className="empty-state"><Empty description={t('personalCloud.selectSession')} /></div> : <ResponsiveTable<PersonalSnapshotLog>
         rowKey="sync_id"
         dataSource={visibleLogs}
         scroll={{ x: 1650 }}

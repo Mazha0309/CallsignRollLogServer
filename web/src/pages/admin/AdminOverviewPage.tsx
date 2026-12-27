@@ -28,7 +28,7 @@ export default function AdminOverviewPage() {
           ]} /></Card>
           <Card className="surface" title={t('admin.sessions')}>
             <Progress percent={sessions?.total ? Math.round((sessions.active / sessions.total) * 100) : 0} format={() => `${sessions?.active ?? 0} ${t('session.active')}`} />
-            <Descriptions column={2} size="small" style={{ marginTop: 18 }} items={[
+            <Descriptions column={{ xs: 1, sm: 2 }} size="small" style={{ marginTop: 18 }} items={[
               { key: 'initializing', label: t('session.initializing'), children: sessions?.initializing },
               { key: 'closed', label: t('session.closed'), children: sessions?.closed },
               { key: 'deleted', label: t('session.deleted'), children: sessions?.deleted },

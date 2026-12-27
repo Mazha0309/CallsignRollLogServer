@@ -99,6 +99,12 @@ export function AppShell({ admin = false }: { admin?: boolean }) {
     navigate(key);
     setDrawerOpen(false);
   };
+  const selectedLabel = useMemo(() => {
+    const flat = (items ?? []).flatMap((item) => item && 'key' in item && typeof item.key === 'string' ? [item] : []);
+    const match = flat.find((item) => item.key === selected);
+    const label = match && 'label' in match ? match.label : null;
+    return typeof label === 'string' ? label : (admin ? t('nav.admin') : t('nav.memberPortal'));
+  }, [items, selected, admin, t]);
   const desktopMenu = <Menu className="sidebar-menu" mode="inline" theme={dark ? 'dark' : 'light'} inlineCollapsed={collapsed} items={items} selectedKeys={selected ? [selected] : []} onClick={selectMenuItem} />;
   const mobileMenu = <Menu className="sidebar-menu" mode="inline" theme={dark ? 'dark' : 'light'} inlineCollapsed={false} items={items} selectedKeys={selected ? [selected] : []} onClick={selectMenuItem} />;
   const toggle = () => setCollapsed((value) => { localStorage.setItem('olt.web.sidebar-collapsed', String(!value)); return !value; });
@@ -122,6 +128,7 @@ export function AppShell({ admin = false }: { admin?: boolean }) {
           <Space size={4}>
             <Button className="mobile-only" type="text" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)} />
             <span className="desktop-only" style={{ color: 'var(--app-muted)', fontSize: 13 }}>{admin ? t('nav.admin') : t('nav.memberPortal')}</span>
+            <span className="mobile-only shell-mobile-title">{selectedLabel}</span>
           </Space>
           <div className="header-actions">
             <PreferenceMenu />

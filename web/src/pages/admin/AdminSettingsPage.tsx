@@ -302,7 +302,7 @@ export default function AdminSettingsPage() {
       onFinish={(values) => openPending({ kind: 'operational', group, values })}
     >
       {children}
-      <Button type="primary" htmlType="submit" icon={<SaveOutlined />}>{t('common.save')}</Button>
+      <Button className="settings-save-button" type="primary" htmlType="submit" icon={<SaveOutlined />}>{t('common.save')}</Button>
     </Form>
   );
 
@@ -364,7 +364,7 @@ export default function AdminSettingsPage() {
                 <Checkbox>{t('settings.clearFixedInviteCode')}</Checkbox>
               </Form.Item>
             )}
-            <Button type="primary" htmlType="submit" icon={<SaveOutlined />}>{t('common.save')}</Button>
+            <Button className="settings-save-button" type="primary" htmlType="submit" icon={<SaveOutlined />}>{t('common.save')}</Button>
           </Form>
         </Card>
         <Card size="small" title={t('settings.oneTimeInvites')} style={{ marginBottom: 16 }}>
@@ -429,6 +429,7 @@ export default function AdminSettingsPage() {
           </Typography.Paragraph>
           <Space style={{ marginTop: 4 }}>
             <Button
+              className="settings-save-button"
               disabled={!filingHtml.trim()}
               onClick={() => openPending({ kind: 'saveFilingFooter', html: filingHtml })}
             >

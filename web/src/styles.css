@@ -232,3 +232,40 @@ button, input, textarea, select { font: inherit; }
   padding: 8px 24px 18px;
   text-align: center;
 }
+
+.mobile-record-list .ant-list-item { padding: 0 0 12px; border-block-end: 0; }
+.mobile-record-card { width: 100%; }
+.mobile-record-card .ant-card-body { padding: 14px; }
+.mobile-record-title { font-weight: 600; overflow-wrap: anywhere; }
+.mobile-record-fields { display: grid; gap: 6px; }
+.mobile-record-field { display: grid; grid-template-columns: minmax(84px, 34%) minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.mobile-record-label { color: var(--app-muted); }
+.mobile-record-value { min-width: 0; overflow-wrap: anywhere; }
+.mobile-record-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
+.mobile-record-actions .ant-btn { min-height: 38px; }
+.mobile-record-pagination { display: flex; justify-content: center; padding: 12px 0 4px; }
+
+@media (max-width: 767px) {
+  .ant-table-cell-fix-left,
+  .ant-table-cell-fix-right { position: static !important; box-shadow: none !important; }
+  .ant-table-content,
+  .ant-table-body { -webkit-overflow-scrolling: touch; }
+  .ant-modal { max-width: calc(100vw - 24px) !important; }
+  .ant-modal-content { padding: 16px !important; }
+  .ant-modal-body { max-height: 70vh; overflow-y: auto; }
+  .ant-drawer-body { padding: 16px !important; }
+  .mobile-nav-drawer .ant-drawer-body { padding: 0 !important; overflow-y: auto; }
+  .sidebar-menu { overflow-y: auto; }
+  .ant-input,
+  .ant-input-affix-wrapper input,
+  .ant-select-selector,
+  .ant-input-number-input { font-size: 16px !important; }
+  .ant-btn { min-height: 38px; }
+  .ant-btn-sm { min-height: 32px; }
+  .ant-card-head { padding-inline: 16px !important; }
+  .ant-card-body { padding: 16px !important; }
+  .table-card .ant-card-body { padding: 0 !important; }
+  .page-header h1 { overflow-wrap: anywhere; }
+  .shell-mobile-title { font-weight: 600; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42vw; }
+  .settings-save-button { position: sticky; bottom: 8px; z-index: 2; width: 100%; box-shadow: 0 4px 14px rgb(0 0 0 / 12%); }
+}

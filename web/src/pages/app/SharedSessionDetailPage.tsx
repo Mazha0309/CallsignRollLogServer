@@ -1,11 +1,12 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Button, Card, Descriptions, Table, Space, Modal, Form, Input, Popconfirm, message } from 'antd';
+import { Button, Card, Descriptions, Space, Modal, Form, Input, Popconfirm, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { accountApi, socialApi, ApiError, type LogPatch } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { subscribeSocialUpdates } from '../../social-realtime';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import { useI18n } from '../../useI18n';
@@ -61,14 +62,14 @@ function SharedRecords() {
     <PageHeader title={detail.error ? t('sharing.sharedSession') : detail.data?.title ?? t('sharing.sharedSession')} actions={<Space><Button onClick={()=>{detail.reload();logs.reload();}}>{t('common.refresh')}</Button><Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/app/sessions')}>{t('nav.sessions')}</Button></Space>} />
     <AsyncContent loading={detail.loading} error={detail.error} onRetry={detail.reload}>
       <Card className="surface" style={{ marginBottom: 16 }}>
-        <Descriptions column={2}>
+        <Descriptions column={{ xs: 1, sm: 2 }}>
           <Descriptions.Item label={t('sharing.grantor')}>{detail.data?.grantorUsername}</Descriptions.Item>
           <Descriptions.Item label={t('common.status')}>{detail.data?.status}</Descriptions.Item>
         </Descriptions>
       </Card>
       <Card className="surface table-card" title={t('sessions.logs')} extra={<Space wrap><Input.Search allowClear placeholder={t('common.search')} onSearch={q=>{setPage(1);setQuery(q);}} />{current?.canEditLogs && <Button disabled={busy} onClick={()=>open()}>{t('common.create')}</Button>}</Space>}>
         <AsyncContent loading={logs.loading} error={logs.error} onRetry={logs.reload}>
-          <Table<LogRecord> rowKey="syncId" dataSource={logs.data?.items ?? []} pagination={{current:page,pageSize:50,total:logs.data?.total,showSizeChanger:false,onChange:setPage}} scroll={{x:700}} expandable={{expandedRowRender: row => <Descriptions column={2}>{fields.map(field=><Descriptions.Item key={field} label={t(field==='time'?'common.time':`logs.${field}`)}>{row[field]}</Descriptions.Item>)}</Descriptions>}} columns={[
+          <ResponsiveTable<LogRecord> rowKey="syncId" dataSource={logs.data?.items ?? []} pagination={{current:page,pageSize:50,total:logs.data?.total,showSizeChanger:false,onChange:setPage}} scroll={{x:700}} expandable={{expandedRowRender: row => <Descriptions column={{ xs: 1, sm: 2 }}>{fields.map(field=><Descriptions.Item key={field} label={t(field==='time'?'common.time':`logs.${field}`)}>{row[field]}</Descriptions.Item>)}</Descriptions>}} columns={[
             { title: t('common.time'), dataIndex: 'time' },
             { title: t('logs.callsign'), dataIndex: 'callsign' },
             { title: t('logs.controller'), dataIndex: 'controller' },
@@ -77,7 +78,7 @@ function SharedRecords() {
         </AsyncContent>
       </Card>
     </AsyncContent>
-    <Modal open={!!editor && !logs.error && !detail.error && !!current?.canEditLogs} title={t(editor?.record?'common.edit':'common.create')} confirmLoading={busy} onCancel={()=>setEditor(null)} onOk={()=>form.submit()} destroyOnClose>
+    <Modal width="min(620px, calc(100vw - 24px))" styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }} open={!!editor && !logs.error && !detail.error && !!current?.canEditLogs} title={t(editor?.record?'common.edit':'common.create')} confirmLoading={busy} onCancel={()=>setEditor(null)} onOk={()=>form.submit()} destroyOnClose>
       <Form form={form} layout="vertical" onFinish={values=>{
         if(!editor) return;
         const payload=Object.fromEntries(fields.filter(field=>!editor.record || (values[field]??null)!==(editor.record[field]??null)).map(field=>[field,values[field]??null]));

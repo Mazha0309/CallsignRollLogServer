@@ -1,9 +1,10 @@
 import { DeleteOutlined, LockOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Card, Form, Input, Popconfirm, Space, Tag, message } from 'antd';
 import { useState } from 'react';
 import { useAuth } from '../../AuthContext';
 import { ApiError, accountApi, type DeviceSession } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import { useI18n } from '../../useI18n';
@@ -58,7 +59,7 @@ export default function AccountPage() {
       </div>
       <Card className="surface table-card" title={t('account.devices')} extra={<Button type="text" icon={<ReloadOutlined />} onClick={() => { account.reload(); devices.reload(); }}>{t('common.refresh')}</Button>} style={{ marginTop: 16 }}>
         <AsyncContent loading={devices.loading || account.loading} error={devices.error ?? account.error} empty={!devices.loading && !account.loading && !devices.data?.items.length} onRetry={() => { account.reload(); devices.reload(); }}>
-          <Table<DeviceSession> rowKey="id" dataSource={devices.data?.items ?? []} scroll={{ x: 760 }} columns={[
+          <ResponsiveTable<DeviceSession> rowKey="id" dataSource={devices.data?.items ?? []} scroll={{ x: 760 }} columns={[
             { title: t('account.device'), dataIndex: 'deviceId', render: (value: string | null, row) => <Space>{value ?? '—'}{row.current && <Tag color="blue">{t('account.current')}</Tag>}</Space> },
             { title: 'User-Agent', dataIndex: 'userAgent', ellipsis: true },
             { title: t('account.lastUsed'), dataIndex: 'lastUsedAt', render: (value: string | null) => value ? new Date(value).toLocaleString(locale) : '—' },

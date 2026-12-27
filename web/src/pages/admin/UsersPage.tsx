@@ -1,10 +1,11 @@
 import { CopyOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, StopOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Card, Descriptions, Drawer, Input, Modal, Select, Space, Tag, message } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../AuthContext';
 import { adminApi, type PasswordResetResult } from '../../api';
 import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import { useI18n } from '../../useI18n';
@@ -65,7 +66,7 @@ function UserDetailDrawer({ userId, currentUserId, onClose, onChanged }: { userI
           {user.id !== currentUserId && <Button danger={!user.disabledAt} onClick={() => setAction({ title: user.disabledAt ? t('admin.enableUser') : t('admin.disableUser'), confirmText: user.disabledAt ? t('admin.enableUser') : t('admin.disableUser'), danger: !user.disabledAt, run: (reason) => adminApi.setUserEnabled(user.id, Boolean(user.disabledAt), reason) })}>{user.disabledAt ? t('admin.enableUser') : t('admin.disableUser')}</Button>}
           {user.id !== currentUserId && user.disabledAt && <Button danger onClick={() => setAction({ title: t('common.delete'), confirmText: t('common.delete'), danger: true, run: (reason) => adminApi.deleteUser(user.id, reason) })}>{t('common.delete')}</Button>}
         </Space></Card>}
-        <Card size="small" title={t('account.devices')} className="table-card" style={{ marginTop: 16 }}><Table rowKey="sessionId" size="small" pagination={false} dataSource={state.data.deviceSessions} scroll={{ x: 700 }} columns={[
+        <Card size="small" title={t('account.devices')} className="table-card" style={{ marginTop: 16 }}><ResponsiveTable rowKey="sessionId" size="small" pagination={false} dataSource={state.data.deviceSessions} scroll={{ x: 700 }} columns={[
           { title: t('account.device'), dataIndex: 'deviceId', render: (value: string | null) => value ?? '—' },
           { title: 'User-Agent', dataIndex: 'userAgent', ellipsis: true },
           { title: t('account.lastUsed'), dataIndex: 'lastUsedAt', render: (value: string | null) => value ? new Date(value).toLocaleString(locale) : '—' },
@@ -109,7 +110,7 @@ export default function UsersPage() {
   return <>{contextHolder}<PageHeader title={t('admin.userManagement')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
     <Card className="surface table-card" title={<Space className="table-toolbar" wrap><Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('common.search')} value={input} onChange={(event) => setInput(event.target.value)} onSearch={() => setQuery(input.trim())} /><Select allowClear placeholder={t('common.role')} value={role} onChange={setRole} style={{ width: 150 }} options={[{ value: 'admin', label: t('role.admin') }, { value: 'user', label: t('role.user') }]} /></Space>}>
       <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-        <Table<User> rowKey="id" dataSource={state.data?.items ?? []} scroll={{ x: 960 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }} columns={[
+        <ResponsiveTable<User> rowKey="id" dataSource={state.data?.items ?? []} scroll={{ x: 960 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }} columns={[
           { title: t('auth.username'), dataIndex: 'username', render: (value: string, row) => <div><strong>{value}</strong>{row.id === current?.id && <Tag color="blue" style={{ marginInlineStart: 8 }}>{t('account.current')}</Tag>}<br /><span className="error-code">{row.id}</span></div> },
           { title: t('common.role'), dataIndex: 'role', width: 180, render: (value: User['role'], row) => <Select disabled={row.id === current?.id} value={value} style={{ width: 135 }} options={[{ value: 'admin', label: t('role.admin') }, { value: 'user', label: t('role.user') }]} onChange={(next) => setAction({ title: t('admin.changeRole'), confirmText: t('common.save'), run: (reason) => adminApi.updateRole(row.id, next, reason) })} /> },
           { title: t('admin.loginExpiration'), dataIndex: 'loginNeverExpires', width: 150, render: (value?: boolean) => value ? <Tag color="blue">{t('admin.neverExpires')}</Tag> : t('admin.standardExpiration') },

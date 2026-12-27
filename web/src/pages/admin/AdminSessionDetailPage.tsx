@@ -22,7 +22,6 @@ import {
   Select,
   Space,
   Statistic,
-  Table,
   Tabs,
   Tag,
   Tooltip,
@@ -33,6 +32,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { adminApi, type AdminMember, type AdminSessionDetails, type LogPatch } from '../../api';
 import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { ExcelCorrectionActions } from '../../components/ExcelCorrectionActions';
 import { PageHeader } from '../../components/PageHeader';
 import { ExcelExportActions } from '../../components/ExcelExportActions';
@@ -91,7 +91,7 @@ function AdminLogs({ session, accessId, danger }: { session: AdminSessionDetails
   };
   return <>{contextHolder}{sessionDeleted && <Alert showIcon type="info" message={t('admin.deletedSessionReadonly')} style={{ marginBottom: 16 }} />}<Card className="surface table-card" title={<Space className="table-toolbar" wrap><Input.Search className="table-toolbar-search" allowClear placeholder={t('common.search')} onSearch={(value) => { setPage(1); setQuery(value.trim()); }} /><Checkbox checked={includeDeleted} onChange={(event) => { setPage(1); setIncludeDeleted(event.target.checked); }}>{t('logs.includeDeleted')}</Checkbox>{!sessionDeleted && <Button type="primary" icon={<PlusOutlined />} onClick={() => { setCreating(true); form.resetFields(); form.setFieldsValue({ time: new Date().toISOString(), controller: '', callsign: '', rstSent: null, rstRcvd: null, qth: null, device: null, power: null, antenna: null, height: null, remarks: null }); }}>{t('common.create')}</Button>}</Space>} extra={<Space wrap><ExcelCorrectionActions administrator session={{ sessionId, status: session.status, role: 'owner', deletedAt: session.deletedAt }} onApplied={state.reload} /><Button type="text" icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button></Space>}>
     <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-      <Table<LogRecord> rowKey="syncId" dataSource={state.data?.items ?? []} size="middle" scroll={{ x: 1320 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }} columns={[
+      <ResponsiveTable<LogRecord> rowKey="syncId" dataSource={state.data?.items ?? []} size="middle" scroll={{ x: 1320 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }} columns={[
         { title: t('common.time'), dataIndex: 'time', fixed: 'left', width: 180, render: (value: string) => new Date(value).toLocaleString(locale) },
         { title: t('logs.callsign'), dataIndex: 'callsign', fixed: 'left', width: 115, render: (value: string, row) => <Space><strong>{value}</strong>{row.deletedAt && <Tag color="red">{t('session.deleted')}</Tag>}</Space> },
         { title: t('logs.controller'), dataIndex: 'controller', width: 110 },
@@ -134,7 +134,7 @@ function AdminMembers({ sessionId, accessId, sessionDeleted, onChanged, danger }
     danger({ title: t('admin.transferOwnership'), onConflict: state.reload, run: async (reason) => { await adminApi.transferOwnership(sessionId, values.targetUserId, reason); transferForm.resetFields(); state.reload(); onChanged(); } });
   };
   return <>{sessionDeleted && <Alert showIcon type="info" message={t('admin.deletedMembersReadonly')} style={{ marginBottom: 16 }} />}<Card className="surface table-card" title={!sessionDeleted && <Space wrap><Button type="primary" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>{t('admin.addMember')}</Button><Button disabled={!transferTargets.length} onClick={() => setTransferOpen(true)}>{t('admin.transferOwnership')}</Button></Space>}><AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-    <Table<AdminMember> rowKey="membershipId" dataSource={state.data?.items ?? []} pagination={false} scroll={{ x: 800 }} columns={[
+    <ResponsiveTable<AdminMember> rowKey="membershipId" dataSource={state.data?.items ?? []} pagination={false} scroll={{ x: 800 }} columns={[
       { title: t('members.user'), dataIndex: 'username', render: (value: string, row) => <div><strong>{value}</strong><br /><span className="error-code">{row.userId}</span></div> },
       { title: t('common.role'), dataIndex: 'role', width: 170, render: (value: AdminMember['role'], row) => value === 'owner' ? <SessionRoleTag role="owner" /> : <Select disabled={sessionDeleted || Boolean(row.removedAt)} value={value} style={{ width: 130 }} options={[{ value: 'editor', label: t('role.editor') }, { value: 'viewer', label: t('role.viewer') }]} onChange={(role) => danger({ title: t('admin.changeRole'), onConflict: state.reload, run: async (reason) => { await adminApi.updateAdminMember(sessionId, row, role, reason); state.reload(); onChanged(); } })} /> },
       { title: t('members.joinedAt'), dataIndex: 'joinedAt', width: 190, render: (value: string) => new Date(value).toLocaleString(locale) },
@@ -152,12 +152,12 @@ function AdminLinks({ sessionId, accessId, danger }: { sessionId: string; access
   const invites = useAsync(() => adminApi.adminInvites(sessionId, accessId), [sessionId, accessId]);
   const shares = useAsync(() => adminApi.adminShares(sessionId, accessId), [sessionId, accessId]);
   return <div className="content-grid">
-    <Card className="surface table-card" title={t('sessions.invites')}><AsyncContent loading={invites.loading} error={invites.error} empty={!invites.loading && !invites.data?.items.length} onRetry={invites.reload}><Table<Invite> rowKey="inviteId" dataSource={invites.data?.items ?? []} pagination={false} size="small" scroll={{ x: 600 }} columns={[
+    <Card className="surface table-card" title={t('sessions.invites')}><AsyncContent loading={invites.loading} error={invites.error} empty={!invites.loading && !invites.data?.items.length} onRetry={invites.reload}><ResponsiveTable<Invite> rowKey="inviteId" dataSource={invites.data?.items ?? []} pagination={false} size="small" scroll={{ x: 600 }} columns={[
       { title: t('invites.codeHint'), dataIndex: 'codeHint' }, { title: t('common.role'), dataIndex: 'role' },
       { title: t('invites.expires'), dataIndex: 'expiresAt', render: (value: string) => new Date(value).toLocaleString(locale) },
       { title: t('common.actions'), render: (_, row) => row.revokedAt ? null : <Button danger type="link" onClick={() => danger({ title: t('common.revoke'), onConflict: invites.reload, run: async (reason) => { await adminApi.revokeAdminInvite(sessionId, row.inviteId, reason); invites.reload(); } })}>{t('common.revoke')}</Button> },
     ]} /></AsyncContent></Card>
-    <Card className="surface table-card" title={t('sessions.shares')}><AsyncContent loading={shares.loading} error={shares.error} empty={!shares.loading && !shares.data?.items.length} onRetry={shares.reload}><Table<PublicShare> rowKey="publicShareId" dataSource={shares.data?.items ?? []} pagination={false} size="small" scroll={{ x: 600 }} columns={[
+    <Card className="surface table-card" title={t('sessions.shares')}><AsyncContent loading={shares.loading} error={shares.error} empty={!shares.loading && !shares.data?.items.length} onRetry={shares.reload}><ResponsiveTable<PublicShare> rowKey="publicShareId" dataSource={shares.data?.items ?? []} pagination={false} size="small" scroll={{ x: 600 }} columns={[
       { title: 'ID', dataIndex: 'publicShareId', ellipsis: true }, { title: t('invites.expires'), dataIndex: 'expiresAt', render: (value: string) => new Date(value).toLocaleString(locale) },
       { title: t('common.actions'), render: (_, row) => <Space size={0}>
         <Button type="link" icon={<BarChartOutlined />} onClick={() => navigate(`/admin/operations/liveshares/${encodeURIComponent(row.publicShareId)}`)}>{t('common.details')}</Button>

@@ -1,10 +1,11 @@
 import { CheckOutlined, CloseOutlined, PlusOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
-import { Button, Card, Checkbox, Form, AutoComplete, Select, Space, Table, Tag, Alert, Popconfirm, message } from 'antd';
+import { Button, Card, Checkbox, Form, AutoComplete, Select, Space, Tag, Alert, Popconfirm, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, accountApi, socialApi } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { subscribeSocialUpdates } from '../../social-realtime';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import { useI18n } from '../../useI18n';
@@ -82,7 +83,7 @@ function SharingWorkspace() {
     </Card>
     <Card className="surface table-card" title={t('sharing.inbox')} style={{ marginBottom: 16 }}>
       <AsyncContent loading={inbox.loading} error={inbox.error} empty={!inbox.loading && !(inbox.data?.items.length)} onRetry={inbox.reload}>
-        <Table<AccountShareGrant> rowKey="id" dataSource={inbox.data?.items ?? []} pagination={false} columns={[
+        <ResponsiveTable<AccountShareGrant> rowKey="id" dataSource={inbox.data?.items ?? []} pagination={false} columns={[
           { title: t('sharing.grantor'), render: (_, row) => row.grantorUsername ?? row.grantorUserId },
           scopeColumn,
           { title: t('common.status'), dataIndex: 'status', render: (value: string) => <Tag>{value}</Tag> },
@@ -95,7 +96,7 @@ function SharingWorkspace() {
     </Card>
     <Card className="surface table-card" title={t('sharing.outbox')} style={{ marginBottom: 16 }}>
       <AsyncContent loading={outbox.loading} error={outbox.error} empty={!outbox.loading && !(outbox.data?.items.length)} onRetry={outbox.reload}>
-        <Table<AccountShareGrant> rowKey="id" dataSource={outbox.data?.items ?? []} pagination={false} columns={[
+        <ResponsiveTable<AccountShareGrant> rowKey="id" dataSource={outbox.data?.items ?? []} pagination={false} columns={[
           { title: t('sharing.grantee'), render: (_, row) => row.granteeUsername ?? row.granteeUserId },
           scopeColumn,
           { title: t('common.status'), dataIndex: 'status' },
@@ -105,7 +106,7 @@ function SharingWorkspace() {
     </Card>
     <Card className="surface table-card" title={t('sharing.active')}>
       <AsyncContent loading={active.loading} error={active.error} empty={!active.loading && !(active.data?.items.length)} onRetry={active.reload}>
-        <Table<AccountShareGrant> rowKey="id" dataSource={active.data?.items ?? []} pagination={false} columns={[
+        <ResponsiveTable<AccountShareGrant> rowKey="id" dataSource={active.data?.items ?? []} pagination={false} columns={[
           { title: t('sharing.grantor'), render: (_, row) => row.grantorUsername ?? row.grantorUserId },
           { title: t('sharing.grantee'), render: (_, row) => row.granteeUsername ?? row.granteeUserId },
           scopeColumn,

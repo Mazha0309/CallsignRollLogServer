@@ -24,7 +24,6 @@ import {
   Popconfirm,
   Select,
   Space,
-  Table,
   Tabs,
   Tag,
   Typography,
@@ -35,6 +34,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError, accountApi, sessionsApi, type LogPatch, type MutationResult } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { ExcelExportActions } from '../../components/ExcelExportActions';
 import { ExcelCorrectionActions } from '../../components/ExcelCorrectionActions';
@@ -137,7 +137,7 @@ function LogsTab({ session }: { session: SessionSummary }) {
       <Alert showIcon type="info" message={t('logs.sharedEditingHint')} style={{ marginBottom: 12 }} />
       <Card className="surface table-card" title={<Space className="table-toolbar" wrap><Input.Search className="table-toolbar-search" allowClear placeholder={t('common.search')} onSearch={(value) => { setPage(1); setSearch(value.trim()); }} /><Checkbox checked={includeDeleted} onChange={(event) => { setPage(1); setIncludeDeleted(event.target.checked); }}>{t('logs.includeDeleted')}</Checkbox></Space>} extra={<Space wrap><ExcelCorrectionActions session={session} onApplied={state.reload} /><Button type="text" icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button></Space>}>
         <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-          <Table<LogRecord> rowKey="syncId" dataSource={state.data?.items ?? []} columns={columns} size="middle" scroll={{ x: 1430 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, showTotal: (total) => t('sessions.logCount', { count: total }), onChange: (next, size) => { setPage(next); setPageSize(size); } }} rowClassName={(row) => row.deletedAt ? 'ant-table-row-disabled' : ''} />
+          <ResponsiveTable<LogRecord> rowKey="syncId" dataSource={state.data?.items ?? []} columns={columns} size="middle" scroll={{ x: 1430 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, showTotal: (total) => t('sessions.logCount', { count: total }), onChange: (next, size) => { setPage(next); setPageSize(size); } }} rowClassName={(row) => row.deletedAt ? 'ant-table-row-disabled' : ''} />
         </AsyncContent>
       </Card>
       <Drawer width={520} open={Boolean(editing)} title={t('logs.editTitle')} onClose={() => setEditing(null)} extra={<Space><Button onClick={() => setEditing(null)}>{t('common.cancel')}</Button><Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => void save()}>{t('common.save')}</Button></Space>}>
@@ -165,7 +165,7 @@ function MembersTab({ session }: { session: SessionSummary }) {
   const state = useAsync(() => session.role === 'owner' ? sessionsApi.members(session.sessionId) : Promise.resolve({ members: [] }), [session.sessionId, session.role]);
   return <OwnerGate role={session.role}><Card className="surface table-card" extra={<Button type="text" icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>}>
     <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.members.length} onRetry={state.reload}>
-      <Table<Member> rowKey="membershipId" dataSource={state.data?.members ?? []} pagination={false} scroll={{ x: 760 }} columns={[
+      <ResponsiveTable<Member> rowKey="membershipId" dataSource={state.data?.members ?? []} pagination={false} scroll={{ x: 760 }} columns={[
         { title: t('members.user'), dataIndex: 'username', render: (value: string, row) => <div><Typography.Text strong>{value}</Typography.Text><br /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{row.userId}</Typography.Text></div> },
         { title: t('common.role'), dataIndex: 'role', width: 180, render: (value: Member['role'], row) => value === 'owner' ? <SessionRoleTag role={value} /> : <Select value={value} style={{ width: 130 }} options={[{ value: 'editor', label: t('role.editor') }, { value: 'viewer', label: t('role.viewer') }]} onChange={async (role) => { await sessionsApi.updateMember(session.sessionId, row.userId, role); state.reload(); }} /> },
         { title: t('members.joinedAt'), dataIndex: 'joinedAt', width: 190, render: (value: string) => new Date(value).toLocaleString(locale) },
@@ -189,7 +189,7 @@ function InvitesTab({ session }: { session: SessionSummary }) {
   };
   return <OwnerGate role={session.role}>{contextHolder}<Card className="surface table-card" title={<Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{t('invites.create')}</Button>}>
     <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.invites.length} onRetry={state.reload}>
-      <Table<Invite> rowKey="inviteId" dataSource={state.data?.invites ?? []} scroll={{ x: 800 }} columns={[
+      <ResponsiveTable<Invite> rowKey="inviteId" dataSource={state.data?.invites ?? []} scroll={{ x: 800 }} columns={[
         { title: t('invites.codeHint'), dataIndex: 'codeHint', render: (value: string) => `••••••${value}` },
         { title: t('common.role'), dataIndex: 'role', render: (value: Invite['role']) => <SessionRoleTag role={value} /> },
         { title: t('invites.uses'), render: (_, row) => `${row.usedCount} / ${row.maxUses}` },
@@ -249,7 +249,7 @@ function SharesTab({ session }: { session: SessionSummary }) {
   };
   return <OwnerGate role={session.role}>{contextHolder}<Alert type="info" showIcon message={t('shares.flowHint')} style={{ marginBottom: 16 }} /><Card className="surface table-card" title={<Button type="primary" icon={<LinkOutlined />} onClick={openCreate}>{t('shares.create')}</Button>}>
     <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.publicShares.length} onRetry={state.reload}>
-      <Table<PublicShare> rowKey="publicShareId" dataSource={state.data?.publicShares ?? []} scroll={{ x: 760 }} columns={[
+      <ResponsiveTable<PublicShare> rowKey="publicShareId" dataSource={state.data?.publicShares ?? []} scroll={{ x: 760 }} columns={[
         { title: 'ID', dataIndex: 'publicShareId', ellipsis: true },
         { title: t('invites.expires'), dataIndex: 'expiresAt', render: (value: string) => new Date(value).toLocaleString(locale) },
         { title: t('common.status'), render: (_, row) => row.revokedAt ? <Tag color="red">{t('common.revoke')}</Tag> : Date.parse(row.expiresAt) < Date.now() ? <Tag>{t('common.close')}</Tag> : <Tag color="green">{t('common.active')}</Tag> },
@@ -309,7 +309,7 @@ function AuditTab({ session }: { session: SessionSummary }) {
   const state = useAsync(() => session.role === 'owner' ? sessionsApi.audit(session.sessionId) : Promise.resolve({ items: [], pageInfo: { limit: 50, hasMore: false, nextCursor: null } }), [session.sessionId, session.role]);
   return <OwnerGate role={session.role}><Card className="surface table-card">
     <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-      <Table<AuditEvent> rowKey="auditEventId" dataSource={state.data?.items ?? []} pagination={false} scroll={{ x: 900 }} expandable={{ expandedRowRender: (row) => <pre className="json-preview">{JSON.stringify({ before: row.before, after: row.after, details: row.details }, null, 2)}</pre> }} columns={[
+      <ResponsiveTable<AuditEvent> rowKey="auditEventId" dataSource={state.data?.items ?? []} pagination={false} scroll={{ x: 900 }} expandable={{ expandedRowRender: (row) => <pre className="json-preview">{JSON.stringify({ before: row.before, after: row.after, details: row.details }, null, 2)}</pre> }} columns={[
         { title: t('common.time'), dataIndex: 'occurredAt', width: 190, render: (value: string) => new Date(value).toLocaleString(locale) },
         { title: t('audit.action'), dataIndex: 'action', width: 240, render: (value: string) => <Tag>{value}</Tag> },
         { title: t('audit.actor'), dataIndex: 'actorUserId', ellipsis: true },

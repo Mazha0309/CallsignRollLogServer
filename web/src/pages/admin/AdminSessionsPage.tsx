@@ -1,9 +1,10 @@
 import { EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button, Card, Input, Space, Table, Tag, Typography } from 'antd';
+import { Button, Card, Input, Space, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import { useI18n } from '../../useI18n';
@@ -24,7 +25,7 @@ export default function AdminSessionsPage() {
     <PageHeader title={t('admin.sessionAccountsTitle')} description={t('admin.sessionAccountsDescription')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
     <Card className="surface table-card" title={<Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('admin.searchAccounts')} value={input} onChange={(event) => setInput(event.target.value)} onSearch={() => { setPage(1); setQuery(input.trim()); }} />}>
       <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-        <Table<AdminSessionAccount>
+        <ResponsiveTable<AdminSessionAccount>
           rowKey={(row) => row.user.id}
           dataSource={state.data?.items ?? []}
           scroll={{ x: 1040 }}
