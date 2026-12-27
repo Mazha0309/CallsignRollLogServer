@@ -1,11 +1,12 @@
 import { CopyOutlined, LinkOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Input, List, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { ApiError, archiveApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
+import { useMobileLayout } from '../../hooks/useMobileLayout';
 import type { AvailableArchiveSourceSession, PublicArchiveListUser, PublicArchiveSession } from '../../types';
 import { useI18n } from '../../useI18n';
 import { archiveAliasPublicUrl, archiveListPublicUrl } from '../../utils/publicArchiveUrls';
@@ -17,6 +18,7 @@ function errorMessage(error: unknown, fallback: string) {
 export default function PublicArchiveListDetailPage() {
   const { listId = '' } = useParams();
   const { t, locale } = useI18n();
+  const mobile = useMobileLayout();
   const [messageApi, contextHolder] = message.useMessage();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [source, setSource] = useState<'personal' | 'collaboration'>();
@@ -26,6 +28,7 @@ export default function PublicArchiveListDetailPage() {
   const [candidateQuery, setCandidateQuery] = useState('');
   const [candidateId, setCandidateId] = useState<{ members?: string; sources?: string }>({});
   const [username, setUsername] = useState({ members: '', sources: '' });
+  const [publishing, setPublishing] = useState(false);
   const detail = useAsync(() => archiveApi.detail(listId), [listId]);
   const available = useAsync(() => pickerOpen ? archiveApi.availableSessions(listId, { page: availablePage, pageSize: 25, source }) : Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 0 }), [listId, pickerOpen, availablePage, source]);
   const canManageAccounts = Boolean(detail.data?.capabilities.canManageAccounts);
@@ -36,24 +39,103 @@ export default function PublicArchiveListDetailPage() {
   const reload = () => detail.reload();
   const mutate = async (action: () => Promise<unknown>) => { try { await action(); reload(); members.reload(); sources.reload(); } catch (error) { messageApi.error(errorMessage(error, t('error.default'))); } };
   const copy = async (path: string) => { try { await window.navigator.clipboard.writeText(`${window.location.origin}${path}`); messageApi.success(t('common.copied')); } catch { messageApi.error(t('error.default')); } };
+  const togglePublished = async (published: boolean) => {
+    setPublishing(true);
+    try {
+      await mutate(() => published ? archiveApi.unpublish(listId) : archiveApi.publish(listId));
+    } finally {
+      setPublishing(false);
+    }
+  };
 
-  return <>{contextHolder}<PageHeader title={detail.data?.title ?? t('archives.detailTitle')} actions={<Link to="/app/public-archives">{t('archives.backToLists')}</Link>} />
+  return <>{contextHolder}
+    <PageHeader title={detail.data?.title ?? t('archives.detailTitle')} actions={<Space wrap><Link to="/app/public-archives">{t('archives.backToLists')}</Link></Space>} />
+    <Alert type="info" showIcon message={t('archives.detailFlowHint')} style={{ marginBottom: 16 }} />
     <AsyncContent loading={detail.loading} error={detail.error} onRetry={reload}>
       {detail.data && (() => {
         const list = detail.data;
         const publicUrl = list.displayAlias ? archiveAliasPublicUrl(list.displayAlias) : archiveListPublicUrl(list.id);
         const canManageContents = list.capabilities.canManageContents;
+        const snapshotActions = (row: PublicArchiveSession) => {
+          const index = list.sessions?.findIndex((item) => item.id === row.id) ?? -1;
+          const sessions = [...(list.sessions ?? [])];
+          const move = (offset: number) => {
+            const target = index + offset;
+            if (index < 0 || target < 0 || target >= sessions.length) return;
+            const ordered = [...sessions];
+            [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+            void mutate(() => archiveApi.reorderSessions(listId, ordered.map((item) => item.id)));
+          };
+          return <Space wrap>
+            <Button onClick={() => void mutate(() => archiveApi.refreshSession(listId, row.id))}>{t('common.refresh')}</Button>
+            <Button disabled={index <= 0} onClick={() => move(-1)}>{t('archives.moveUp')}</Button>
+            <Button disabled={index < 0 || index >= sessions.length - 1} onClick={() => move(1)}>{t('archives.moveDown')}</Button>
+            <Popconfirm title={t('archives.removeSnapshotConfirm')} onConfirm={() => void mutate(() => archiveApi.removeSession(listId, row.id))}>
+              <Button danger>{t('common.delete')}</Button>
+            </Popconfirm>
+          </Space>;
+        };
         const accountCard = (kind: 'members' | 'sources', rows: PublicArchiveListUser[]) => <Card className="surface" title={kind === 'members' ? t('archives.members') : t('archives.sources')}>
+          <Typography.Paragraph type="secondary">{kind === 'members' ? t('archives.membersHint') : t('archives.sourcesHint')}</Typography.Paragraph>
           <Space.Compact style={{ width: '100%', marginBottom: 12 }}><Select showSearch value={candidateKind === kind ? candidateId[kind] : undefined} filterOption={false} onSearch={(value) => { setCandidateKind(kind); setCandidateQuery(value); setCandidateId((current) => ({ ...current, [kind]: undefined })); }} onChange={(value) => { setCandidateKind(kind); setCandidateId((current) => ({ ...current, [kind]: value })); }} options={(candidateKind === kind ? candidates.data?.items ?? [] : []).map((item) => ({ value: item.userId, label: item.username }))} placeholder={t('archives.searchAccounts')} /><Button disabled={!candidateId[kind]} onClick={() => void mutate(() => kind === 'members' ? archiveApi.addMember(listId, candidateId.members!) : archiveApi.addSource(listId, candidateId.sources!))}>{t('archives.add')}</Button></Space.Compact>
           <Space.Compact style={{ width: '100%', marginBottom: 12 }}><Input aria-label={t('archives.addByExactUsername')} value={username[kind]} onChange={(event) => setUsername((current) => ({ ...current, [kind]: event.target.value }))} /><Button disabled={!username[kind].trim()} onClick={() => void mutate(async () => { if (kind === 'members') await archiveApi.addMemberByUsername(listId, username.members.trim()); else await archiveApi.addSourceByUsername(listId, username.sources.trim()); setUsername((current) => ({ ...current, [kind]: '' })); })}>{t('archives.addUsername')}</Button></Space.Compact>
           <Table<PublicArchiveListUser> rowKey="userId" size="small" dataSource={rows} pagination={false} columns={[{ title: t('archives.username'), dataIndex: 'username' }, { title: t('common.actions'), render: (_: unknown, row) => <Button danger onClick={() => void mutate(() => kind === 'members' ? archiveApi.removeMember(listId, row.userId) : archiveApi.removeSource(listId, row.userId))}>{t('common.delete')}</Button> }]} />
         </Card>;
-        return <Space orientation="vertical" size="large" style={{ width: '100%' }}><Card className="surface"><Space wrap><Typography.Text>{t('archives.owner')}: <span>{list.ownerUsername}</span></Typography.Text><Tag color={list.isPublished ? 'green' : 'default'}>{list.isPublished ? t('archives.published') : t('archives.unpublished')}</Tag><Typography.Text>{list.displayAlias ?? publicUrl}</Typography.Text><Button icon={<CopyOutlined />} onClick={() => void copy(publicUrl)}>{t('archives.copyPublicLink')}</Button>{list.isPublished && <Button icon={<LinkOutlined />} href={publicUrl} target="_blank">{t('archives.openPublicPage')}</Button>}</Space></Card>
-           <Card className="surface" title={t('archives.snapshots')} extra={canManageContents ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setPickerOpen(true)}>{t('archives.addClosedSession')}</Button> : undefined}><Table<PublicArchiveSession> rowKey="id" dataSource={list.sessions} pagination={false} locale={{ emptyText: t('archives.snapshotUnavailable') }} columns={[{ title: t('sessions.session'), dataIndex: 'title' }, { title: t('sessions.updatedAt'), dataIndex: 'closedAt', render: (value) => new Date(value).toLocaleString(locale) }, { title: t('common.actions'), render: (_: unknown, row) => canManageContents && <Space><Button onClick={() => void mutate(() => archiveApi.refreshSession(listId, row.id))}>{t('common.refresh')}</Button><Button disabled={list.sessions?.findIndex((item) => item.id === row.id) === 0} onClick={() => { const sessions = [...(list.sessions ?? [])]; const index = sessions.findIndex((item) => item.id === row.id); if (index > 0) { [sessions[index], sessions[index - 1]] = [sessions[index - 1], sessions[index]]; void mutate(() => archiveApi.reorderSessions(listId, sessions.map((item) => item.id))); } }}>{t('archives.moveUp')}</Button><Button disabled={list.sessions?.findIndex((item) => item.id === row.id) === (list.sessions?.length ?? 0) - 1} onClick={() => { const sessions = [...(list.sessions ?? [])]; const index = sessions.findIndex((item) => item.id === row.id); if (index < sessions.length - 1) { [sessions[index], sessions[index + 1]] = [sessions[index + 1], sessions[index]]; void mutate(() => archiveApi.reorderSessions(listId, sessions.map((item) => item.id))); } }}>{t('archives.moveDown')}</Button><Popconfirm title={t('archives.removeSnapshotConfirm')} onConfirm={() => void mutate(() => archiveApi.removeSession(listId, row.id))}><Button danger>{t('common.delete')}</Button></Popconfirm></Space> }]} /></Card>
-          {canManageAccounts && <Space orientation="vertical" size="large" style={{ width: '100%' }}>{accountCard('members', members.data ?? [])}{accountCard('sources', sources.data ?? [])}</Space>}
+        return <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+          <Card className="surface">
+            <Space wrap>
+              <Typography.Text>{t('archives.owner')}: <span>{list.ownerUsername}</span></Typography.Text>
+              <Tag color={list.isPublished ? 'green' : 'default'}>{list.isPublished ? t('archives.published') : t('archives.unpublished')}</Tag>
+              <Typography.Text>{list.displayAlias ?? publicUrl}</Typography.Text>
+              {canManageContents && <Button type="primary" loading={publishing} onClick={() => void togglePublished(list.isPublished)}>{list.isPublished ? t('archives.unpublish') : t('archives.publish')}</Button>}
+              <Button icon={<CopyOutlined />} onClick={() => void copy(publicUrl)}>{t('archives.copyPublicLink')}</Button>
+              {list.isPublished && <Button icon={<LinkOutlined />} href={publicUrl} target="_blank">{t('archives.openPublicPage')}</Button>}
+            </Space>
+          </Card>
+          <Card className="surface" title={t('archives.publicContent')} extra={canManageContents ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setPickerOpen(true)}>{t('archives.addClosedSession')}</Button> : undefined}>
+            {list.sessions?.length ? (
+              mobile ? (
+                <List
+                  className="session-mobile-list"
+                  dataSource={list.sessions}
+                  renderItem={(row) => <List.Item>
+                    <Card className="session-mobile-card" size="small">
+                      <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+                        <Typography.Text strong>{row.title}</Typography.Text>
+                        <Typography.Text type="secondary">{t('sessions.logCount', { count: row.logCount })} · {new Date(row.closedAt).toLocaleString(locale)}</Typography.Text>
+                        {canManageContents && snapshotActions(row)}
+                      </Space>
+                    </Card>
+                  </List.Item>}
+                />
+              ) : (
+                <Table<PublicArchiveSession> rowKey="id" dataSource={list.sessions} pagination={false} locale={{ emptyText: t('archives.snapshotUnavailable') }} columns={[
+                  { title: t('sessions.session'), dataIndex: 'title' },
+                  { title: t('sessions.logs'), dataIndex: 'logCount', width: 100 },
+                  { title: t('sessions.updatedAt'), dataIndex: 'closedAt', width: 190, render: (value) => new Date(value).toLocaleString(locale) },
+                  { title: t('common.actions'), render: (_: unknown, row) => canManageContents && snapshotActions(row) },
+                ]} />
+              )
+            ) : <div className="empty-state">{t('archives.snapshotUnavailable')}</div>}
+            {!list.sessions?.length && canManageContents && <Typography.Paragraph type="secondary" style={{ textAlign: 'center' }}>{t('archives.noContentHint')}</Typography.Paragraph>}
+          </Card>
+          {canManageAccounts && <div>
+            <Typography.Title level={4} style={{ marginTop: 0 }}>{t('archives.accessTitle')}</Typography.Title>
+            <Typography.Paragraph type="secondary">{t('archives.membersSourcesHint')}</Typography.Paragraph>
+            <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+              {accountCard('members', members.data ?? [])}
+              {accountCard('sources', sources.data ?? [])}
+            </Space>
+          </div>}
         </Space>;
       })()}
     </AsyncContent>
-    <Modal open={pickerOpen} title={t('archives.addClosedSession')} onCancel={() => setPickerOpen(false)} onOk={() => { const session = selectedSession;         if (session && available.data?.items.some((item) => item.source === session.source && item.sessionId === session.sessionId)) void mutate(async () => { await archiveApi.addSession(listId, { sourceUserId: session.ownerUserId, sourceKind: session.source, sourceSessionId: session.sessionId }); setPickerOpen(false); }); }} okButtonProps={{ disabled: !selectedSession }} okText={t('archives.add')}><Select allowClear value={source} onChange={(value) => { setSource(value); setAvailablePage(1); }} options={[{ value: 'collaboration', label: t('sessionSource.collaboration') }, { value: 'personal', label: t('sessionSource.personal') }]} style={{ width: 180, marginBottom: 16 }} /><AsyncContent loading={available.loading} error={available.error} empty={!available.loading && !available.data?.items.length} onRetry={available.reload}><Table<AvailableArchiveSourceSession> rowKey={(row) => `${row.source}:${row.sessionId}`} rowSelection={{ type: 'radio', selectedRowKeys: selectedSession ? [`${selectedSession.source}:${selectedSession.sessionId}`] : [], onChange: (_, rows) => setSelectedSession(rows[0] ?? null) }} dataSource={available.data?.items} pagination={{ current: availablePage, pageSize: 25, total: available.data?.total, onChange: (next) => setAvailablePage(next) }} columns={[{ title: t('sessions.session'), dataIndex: 'title' }, { title: t('archives.owner'), dataIndex: 'ownerUsername' }]} /></AsyncContent></Modal>
+    <Modal width="min(680px, calc(100vw - 24px))" open={pickerOpen} title={t('archives.addClosedSession')} onCancel={() => setPickerOpen(false)} onOk={() => { const session = selectedSession; if (session && available.data?.items.some((item) => item.source === session.source && item.sessionId === session.sessionId)) void mutate(async () => { await archiveApi.addSession(listId, { sourceUserId: session.ownerUserId, sourceKind: session.source, sourceSessionId: session.sessionId }); setPickerOpen(false); }); }} okButtonProps={{ disabled: !selectedSession }} okText={t('archives.add')}>
+      <Typography.Paragraph type="secondary">{t('archives.pickerHint')}</Typography.Paragraph>
+      <Select allowClear value={source} onChange={(value) => { setSource(value); setAvailablePage(1); }} options={[{ value: 'collaboration', label: t('sessionSource.collaboration') }, { value: 'personal', label: t('sessionSource.personal') }]} style={{ width: 'min(180px, 100%)', marginBottom: 16 }} />
+      <AsyncContent loading={available.loading} error={available.error} empty={!available.loading && !available.data?.items.length} onRetry={available.reload}>
+        <Table<AvailableArchiveSourceSession> rowKey={(row) => `${row.source}:${row.sessionId}`} rowSelection={{ type: 'radio', selectedRowKeys: selectedSession ? [`${selectedSession.source}:${selectedSession.sessionId}`] : [], onChange: (_, rows) => setSelectedSession(rows[0] ?? null) }} dataSource={available.data?.items} pagination={{ current: availablePage, pageSize: 25, total: available.data?.total, onChange: (next) => setAvailablePage(next) }} scroll={{ x: 420 }} columns={[{ title: t('sessions.session'), dataIndex: 'title' }, { title: t('sessions.logs'), dataIndex: 'logCount', width: 100 }, { title: t('archives.owner'), dataIndex: 'ownerUsername' }]} />
+      </AsyncContent>
+    </Modal>
   </>;
 }

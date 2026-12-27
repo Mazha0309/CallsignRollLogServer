@@ -247,7 +247,7 @@ function SharesTab({ session }: { session: SessionSummary }) {
       setCreating(false);
     }
   };
-  return <OwnerGate role={session.role}>{contextHolder}<Card className="surface table-card" title={<Button type="primary" icon={<LinkOutlined />} onClick={openCreate}>{t('shares.create')}</Button>}>
+  return <OwnerGate role={session.role}>{contextHolder}<Alert type="info" showIcon message={t('shares.flowHint')} style={{ marginBottom: 16 }} /><Card className="surface table-card" title={<Button type="primary" icon={<LinkOutlined />} onClick={openCreate}>{t('shares.create')}</Button>}>
     <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.publicShares.length} onRetry={state.reload}>
       <Table<PublicShare> rowKey="publicShareId" dataSource={state.data?.publicShares ?? []} scroll={{ x: 760 }} columns={[
         { title: 'ID', dataIndex: 'publicShareId', ellipsis: true },
@@ -386,12 +386,15 @@ export default function SessionDetailPage() {
   // Do not keep the previous Session mounted while a route change is loading.
   // This also prevents a late mutation response from surfacing in another Session.
   const session = state.data?.sessionId === sessionId ? state.data : null;
+  const owner = session?.role === 'owner';
   const tabs = session ? [
     { key: 'logs', label: t('sessions.logs'), children: <LogsTab session={session} /> },
     { key: 'members', label: t('sessions.members'), children: <MembersTab session={session} /> },
-    { key: 'invites', label: t('sessions.invites'), children: <InvitesTab session={session} /> },
-    { key: 'shares', label: t('sessions.shares'), children: <SharesTab session={session} /> },
-    { key: 'audit', label: t('sessions.audit'), children: <AuditTab session={session} /> },
+    ...(owner ? [
+      { key: 'invites', label: t('sessions.invites'), children: <InvitesTab session={session} /> },
+      { key: 'shares', label: t('sessions.shares'), children: <SharesTab session={session} /> },
+      { key: 'audit', label: t('sessions.audit'), children: <AuditTab session={session} /> },
+    ] : []),
     { key: 'settings', label: t('sessions.settings'), children: <SettingsTab session={session} reload={state.reload} /> },
   ] : [];
   return (

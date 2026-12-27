@@ -64,6 +64,17 @@ button, input, textarea, select { font: inherit; }
 .social-list .ant-list-item-meta { min-width: min(180px, 100%); }
 .social-list .ant-list-item-meta-title { overflow-wrap: anywhere; }
 .social-list .ant-list-item-action { margin-inline-start: 0; }
+.cell-empty-action { display: inline-flex; align-items: center; gap: 6px; }
+.session-tabs-card { margin-bottom: 16px; }
+.session-tabs-card .ant-tabs-nav { margin-bottom: 8px; }
+.session-tab-hint { margin: 0 !important; }
+.session-row-meta { margin-top: 4px; color: var(--app-muted); font-size: 12px; overflow-wrap: anywhere; }
+.session-mobile-list .ant-list-item { padding: 0 0 12px; border-block-end: 0; }
+.session-mobile-list .ant-list-pagination { text-align: center; margin-top: 12px; }
+.session-mobile-card { width: 100%; }
+.session-mobile-card .ant-card-body { padding: 14px; }
+.session-mobile-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.session-mobile-title .ant-typography:first-child { flex: 1 1 160px; overflow-wrap: anywhere; }
 .table-card .ant-card-body { padding: 0; }
 .table-card .ant-table-wrapper { overflow: hidden; }
 .table-card .ant-table-cell { white-space: nowrap; }
