@@ -29,8 +29,17 @@ export default function AdminAuditPage() {
     }),
     [page, pageSize, action, actor, target],
   );
+  const hasFilters = Boolean(action || actorInput || actor || targetInput || target);
+  const clearFilters = () => {
+    setAction(undefined);
+    setActorInput('');
+    setActor('');
+    setTargetInput('');
+    setTarget('');
+    setPage(1);
+  };
 
-  return <><PageHeader title={t('admin.audit')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
+  return <><PageHeader title={t('admin.audit')} description={t('admin.auditDescription')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
     <Card className="surface table-card" title={<Space className="table-toolbar" wrap>
       <Select
         allowClear
@@ -51,7 +60,7 @@ export default function AdminAuditPage() {
         prefix={<SearchOutlined />}
         placeholder={t('audit.searchActor')}
         value={actorInput}
-        onChange={(event) => setActorInput(event.target.value)}
+        onChange={(event) => { setActorInput(event.target.value); if (!event.target.value) setActor(''); }}
         onSearch={() => { setActor(actorInput.trim()); setPage(1); }}
       />
       <Input.Search
@@ -60,14 +69,16 @@ export default function AdminAuditPage() {
         prefix={<SearchOutlined />}
         placeholder={t('audit.searchTarget')}
         value={targetInput}
-        onChange={(event) => setTargetInput(event.target.value)}
+        onChange={(event) => { setTargetInput(event.target.value); if (!event.target.value) setTarget(''); }}
         onSearch={() => { setTarget(targetInput.trim()); setPage(1); }}
       />
+      {hasFilters && <Button type="link" onClick={clearFilters}>{t('common.resetFilters')}</Button>}
     </Space>}>
-      <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
+      <AsyncContent loading={state.loading && !state.data} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
         <ResponsiveTable<AuditEvent>
           rowKey="auditEventId"
           dataSource={state.data?.items ?? []}
+          loading={state.loading}
           pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }}
           scroll={{ x: 1050 }}
           mobileCard={(row) => {

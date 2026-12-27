@@ -75,6 +75,15 @@ function SessionHistory() {
 
   const roleLabel = (row: AccountSessionSummary) =>
     row.role ? <SessionRoleTag role={row.role} /> : t('sessionSource.personalOwner');
+  const hasFilters = Boolean(query || status || role || includeDeleted);
+  const clearFilters = () => {
+    setInput('');
+    setQuery('');
+    setStatus(undefined);
+    setRole(undefined);
+    setIncludeDeleted(false);
+    setPage(1);
+  };
 
   const columns = [
     {
@@ -130,7 +139,10 @@ function SessionHistory() {
         prefix={<SearchOutlined />}
         placeholder={t('common.search')}
         value={input}
-        onChange={(event) => setInput(event.target.value)}
+        onChange={(event) => {
+          setInput(event.target.value);
+          if (!event.target.value) setQuery('');
+        }}
         onSearch={() => setQuery(input.trim())}
       />
       <Select
@@ -164,10 +176,10 @@ function SessionHistory() {
       <Checkbox checked={includeDeleted} onChange={(event) => setIncludeDeleted(event.target.checked)}>
         {t('logs.includeDeleted')}
       </Checkbox>
-
+      {hasFilters && <Button type="link" onClick={clearFilters}>{t('common.resetFilters')}</Button>}
       </div>
       <AsyncContent
-        loading={catalog.loading}
+        loading={catalog.loading && !catalog.data}
         error={catalog.error}
         empty={!catalog.loading && items.length === 0}
         emptyDescription={emptyDescription}
@@ -178,6 +190,7 @@ function SessionHistory() {
           rowKey={(row) => `${row.source}:${row.ownerUserId}:${row.sessionId}`}
           columns={columns}
           dataSource={items}
+          loading={catalog.loading}
           scroll={{ x: 760 }}
           mobileCard={(row) => (
             <Card size="small" className="mobile-record-card">

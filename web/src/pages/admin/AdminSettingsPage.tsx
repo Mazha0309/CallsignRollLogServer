@@ -531,7 +531,7 @@ export default function AdminSettingsPage() {
     },
   ];
 
-  return <>{contextHolder}<PageHeader title={t('admin.settings')} />
+  return <>{contextHolder}<PageHeader title={t('admin.settings')} description={t('admin.settingsDescription')} />
     <AsyncContent
       loading={operational.loading || basic.loading}
       error={operational.error ?? basic.error}

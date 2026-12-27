@@ -43,15 +43,25 @@ export default function AdminAccountSessionsPage() {
     `/admin/sessions/accounts/${encodeURIComponent(userId)}/${row.source}/${encodeURIComponent(row.sessionId)}`,
   );
   const roleLabel = (row: AccountSessionSummary) => row.role ? <SessionRoleTag role={row.role} /> : t('sessionSource.personalOwner');
+  const hasFilters = Boolean(input || query || source || status || role || includeDeleted);
+  const clearFilters = () => {
+    setInput('');
+    setQuery('');
+    setSource(undefined);
+    setStatus(undefined);
+    setRole(undefined);
+    setIncludeDeleted(false);
+  };
   return <>
     <PageHeader
       title={owner?.username ?? t('admin.accountSessionsTitle')}
       description={owner ? <>{t('admin.accountSessionsDescription')} · <span className="identifier-value">{owner.id}</span></> : t('admin.accountSessionsDescription')}
-      actions={<Space wrap><Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/admin/sessions')}>{t('admin.backToSessionAccounts')}</Button><Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button></Space>}
+      back={<Button type="link" icon={<ArrowLeftOutlined />} onClick={() => navigate('/admin/sessions')}>{t('admin.backToSessionAccounts')}</Button>}
+      actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>}
     />
     <Card className="surface table-card workspace-card">
       <div className="workspace-toolbar">
-        <Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('common.search')} value={input} onChange={(event) => setInput(event.target.value)} onSearch={() => setQuery(input.trim())} />
+        <Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('common.search')} value={input} onChange={(event) => { setInput(event.target.value); if (!event.target.value) setQuery(''); }} onSearch={() => setQuery(input.trim())} />
         <Select allowClear placeholder={t('sessions.type')} value={source} onChange={setSource} style={{ width: 150 }} options={[
           { value: 'collaboration', label: t('sessionSource.collaboration') },
           { value: 'personal', label: t('sessionSource.personal') },
@@ -69,11 +79,13 @@ export default function AdminAccountSessionsPage() {
           { value: 'viewer', label: t('role.viewer') },
         ]} />
         <Checkbox checked={includeDeleted} onChange={(event) => setIncludeDeleted(event.target.checked)}>{t('logs.includeDeleted')}</Checkbox>
+        {hasFilters && <Button type="link" onClick={clearFilters}>{t('common.resetFilters')}</Button>}
       </div>
-      <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !items.length} emptyDescription={t('admin.accountSessionsEmpty')} onRetry={state.reload}>
+      <AsyncContent loading={state.loading && !state.data} error={state.error} empty={!state.loading && !items.length} emptyDescription={t('admin.accountSessionsEmpty')} onRetry={state.reload}>
         <ResponsiveTable<AccountSessionSummary>
           rowKey={(row) => `${row.source}:${row.sessionId}`}
           dataSource={items}
+          loading={state.loading}
           scroll={{ x: 960 }}
           mobileCard={(row) => <Card size="small" className="mobile-record-card"><Space orientation="vertical" size={10} style={{ width: '100%' }}>
             <Space size={4} wrap><Typography.Text strong>{row.title}</Typography.Text><SessionSourceTag source={row.source} /></Space>

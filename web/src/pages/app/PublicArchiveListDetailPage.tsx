@@ -56,7 +56,7 @@ export default function PublicArchiveListDetailPage() {
   };
 
   return <>{contextHolder}
-    <PageHeader title={detail.data?.title ?? t('archives.detailTitle')} actions={<Space wrap><Link to="/app/public-archives">{t('archives.backToLists')}</Link></Space>} />
+    <PageHeader title={detail.data?.title ?? t('archives.detailTitle')} back={<Link to="/app/public-archives">{t('archives.backToLists')}</Link>} />
     <div className="archive-flow-banner">
       <span className="archive-flow-mark" aria-hidden="true">02—03</span>
       <div><Typography.Text strong>{t('archives.detailFlowTitle')}</Typography.Text><Typography.Text type="secondary">{t('archives.detailFlowHint')}</Typography.Text></div>

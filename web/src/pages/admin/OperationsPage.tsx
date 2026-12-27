@@ -24,7 +24,7 @@ import {
   message,
 } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { adminApi } from '../../api';
 import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
@@ -121,6 +121,7 @@ function stateColor(state: PublicLiveshareState): string {
 export default function OperationsPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
   const dashboard = useAsync<OperationsSnapshot>(async () => {
     const [metrics, liveShare] = await Promise.all([
       adminApi.metrics(),
@@ -144,6 +145,17 @@ export default function OperationsPage() {
   useEffect(() => {
     if (!dashboard.loading) dashboardRefreshInFlight.current = false;
   }, [dashboard.loading]);
+
+  useEffect(() => {
+    if (location.hash !== '#retention') return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('admin-retention-section')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash]);
 
   useEffect(() => {
     const refreshWhenVisible = () => {
@@ -411,7 +423,7 @@ export default function OperationsPage() {
 
     <Typography.Title className="operations-section-title" level={2}>{t('admin.maintenance')}</Typography.Title>
     <div className="content-grid">
-      <Card className="surface" title={t('admin.retention')}>
+      <Card id="admin-retention-section" className="surface admin-retention-section" title={t('admin.retention')}>
         <Alert showIcon type="warning" message={t('admin.pruneWarning')} style={{ marginBottom: 18 }} />
         <Form layout="vertical"><Form.Item label={t('admin.retentionDays')}><InputNumber min={1} max={3650} value={days} onChange={(value) => setDays(value ?? 30)} style={{ width: '100%' }} /></Form.Item></Form>
         <Space wrap><Button icon={<SearchOutlined />} loading={working} onClick={() => void previewRetention()}>{t('admin.preview')}</Button><Button danger type="primary" icon={<DeleteOutlined />} onClick={() => setPruneOpen(true)}>{t('admin.prune')}</Button></Space>

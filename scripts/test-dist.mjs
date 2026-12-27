@@ -403,7 +403,7 @@ try {
   );
   assert.equal(
     Number(db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version),
-    33,
+    37,
     'production dist must include the latest migration',
   );
   assert.deepEqual(
@@ -435,6 +435,26 @@ try {
     db.prepare('SELECT version, name FROM schema_migrations WHERE version = 29').get(),
     { version: 29, name: 'account_session_sharing' },
     'production dist must include the account session sharing migration',
+  );
+  assert.deepEqual(
+    db.prepare('SELECT version, name FROM schema_migrations WHERE version = 34').get(),
+    { version: 34, name: 'account_share_dictionary' },
+    'production dist must include account share dictionary migration',
+  );
+  assert.deepEqual(
+    db.prepare('SELECT version, name FROM schema_migrations WHERE version = 35').get(),
+    { version: 35, name: 'official_site_url_override' },
+    'production dist must include official site URL override migration',
+  );
+  assert.deepEqual(
+    db.prepare('SELECT version, name FROM schema_migrations WHERE version = 36').get(),
+    { version: 36, name: 'registration_invites' },
+    'production dist must include registration invites migration',
+  );
+  assert.deepEqual(
+    db.prepare('SELECT version, name FROM schema_migrations WHERE version = 37').get(),
+    { version: 37, name: 'filing_footer' },
+    'production dist must include filing footer migration',
   );
   assert.equal(Number(db.pragma('foreign_keys', { simple: true })), 1);
   assert.equal(String(db.pragma('journal_mode', { simple: true })).toLowerCase(), 'wal');

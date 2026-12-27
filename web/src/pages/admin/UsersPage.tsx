@@ -100,6 +100,8 @@ export default function UsersPage() {
   const [action, setAction] = useState<SensitiveAction | null>(null);
   const state = useAsync(() => adminApi.users({ page, pageSize, q: query || undefined, role }), [page, pageSize, query, role]);
   useEffect(() => setPage(1), [query, role]);
+  const hasFilters = Boolean(input || query || role);
+  const clearFilters = () => { setInput(''); setQuery(''); setRole(undefined); };
   const execute = async ({ reason }: AdminReauthInput) => {
     if (!action) return;
     await action.run(reason);
@@ -107,10 +109,10 @@ export default function UsersPage() {
     state.reload();
     messageApi.success(t('settings.applied'));
   };
-  return <>{contextHolder}<PageHeader title={t('admin.userManagement')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
-    <Card className="surface table-card" title={<Space className="table-toolbar" wrap><Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('common.search')} value={input} onChange={(event) => setInput(event.target.value)} onSearch={() => setQuery(input.trim())} /><Select allowClear placeholder={t('common.role')} value={role} onChange={setRole} style={{ width: 150 }} options={[{ value: 'admin', label: t('role.admin') }, { value: 'user', label: t('role.user') }]} /></Space>}>
-      <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
-        <ResponsiveTable<User> rowKey="id" dataSource={state.data?.items ?? []} scroll={{ x: 960 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }} columns={[
+  return <>{contextHolder}<PageHeader title={t('admin.userManagement')} description={t('admin.userManagementDescription')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
+    <Card className="surface table-card" title={<Space className="table-toolbar" wrap><Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('common.search')} value={input} onChange={(event) => { setInput(event.target.value); if (!event.target.value) setQuery(''); }} onSearch={() => setQuery(input.trim())} /><Select allowClear placeholder={t('common.role')} value={role} onChange={setRole} style={{ width: 150 }} options={[{ value: 'admin', label: t('role.admin') }, { value: 'user', label: t('role.user') }]} />{hasFilters && <Button type="link" onClick={clearFilters}>{t('common.resetFilters')}</Button>}</Space>}>
+      <AsyncContent loading={state.loading && !state.data} error={state.error} empty={!state.loading && !state.data?.items.length} onRetry={state.reload}>
+        <ResponsiveTable<User> rowKey="id" dataSource={state.data?.items ?? []} loading={state.loading} scroll={{ x: 960 }} pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }} columns={[
           { title: t('auth.username'), dataIndex: 'username', render: (value: string, row) => <div><strong>{value}</strong>{row.id === current?.id && <Tag color="blue" style={{ marginInlineStart: 8 }}>{t('account.current')}</Tag>}<br /><span className="error-code">{row.id}</span></div> },
           { title: t('common.role'), dataIndex: 'role', width: 180, render: (value: User['role'], row) => <Select disabled={row.id === current?.id} value={value} style={{ width: 135 }} options={[{ value: 'admin', label: t('role.admin') }, { value: 'user', label: t('role.user') }]} onChange={(next) => setAction({ title: t('admin.changeRole'), confirmText: t('common.save'), run: (reason) => adminApi.updateRole(row.id, next, reason) })} /> },
           { title: t('admin.loginExpiration'), dataIndex: 'loginNeverExpires', width: 150, render: (value?: boolean) => value ? <Tag color="blue">{t('admin.neverExpires')}</Tag> : t('admin.standardExpiration') },

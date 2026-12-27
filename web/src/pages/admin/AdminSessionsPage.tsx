@@ -30,12 +30,13 @@ export default function AdminSessionsPage() {
     <PageHeader title={t('admin.sessionAccountsTitle')} description={t('admin.sessionAccountsDescription')} actions={<Button icon={<ReloadOutlined />} onClick={state.reload}>{t('common.refresh')}</Button>} />
     <Card className="surface table-card workspace-card">
       <div className="workspace-toolbar">
-        <Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('admin.searchAccounts')} value={input} onChange={(event) => setInput(event.target.value)} onSearch={() => { setPage(1); setQuery(input.trim()); }} />
+        <Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('admin.searchAccounts')} value={input} onChange={(event) => { setInput(event.target.value); if (!event.target.value) { setPage(1); setQuery(''); } }} onSearch={() => { setPage(1); setQuery(input.trim()); }} />
       </div>
-      <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} emptyDescription={t('admin.noSessionAccounts')} onRetry={state.reload}>
+      <AsyncContent loading={state.loading && !state.data} error={state.error} empty={!state.loading && !state.data?.items.length} emptyDescription={t('admin.noSessionAccounts')} onRetry={state.reload}>
         <ResponsiveTable<AdminSessionAccount>
           rowKey={(row) => row.user.id}
           dataSource={state.data?.items ?? []}
+          loading={state.loading}
           scroll={{ x: 960 }}
           mobileCard={(row) => <Card size="small" className="mobile-record-card"><Space orientation="vertical" size={10} style={{ width: '100%' }}>
             <div>{accountTags(row)}<br /><span className="error-code">{row.user.id}</span></div>

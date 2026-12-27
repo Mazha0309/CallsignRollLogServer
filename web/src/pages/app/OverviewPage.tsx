@@ -7,8 +7,9 @@ import {
   LinkOutlined,
   ShareAltOutlined,
 } from '@ant-design/icons';
-import { Button, Card, List, Space, Statistic, Typography } from 'antd';
+import { Button, Card, List, Statistic, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import type { KeyboardEvent } from 'react';
 import { useAuth } from '../../AuthContext';
 import { accountApi, archiveApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
@@ -44,47 +45,40 @@ export default function OverviewPage() {
   }, [user?.id]);
 
   const quickActions = [
-    { key: 'connect', icon: <LinkOutlined />, title: t('overview.connectClient'), hint: t('overview.connectHint'), to: '/connect', primary: true },
-    { key: 'sharing', icon: <ShareAltOutlined />, title: t('overview.manageSharing'), hint: t('overview.manageSharingHint'), to: '/app/friends' },
-    { key: 'public', icon: <GlobalOutlined />, title: t('nav.publicArchives'), hint: t('publicHub.description'), to: '/app/public-archives' },
-    { key: 'cloud', icon: <CloudOutlined />, title: t('overview.personalCloud'), hint: t('overview.personalCloudHint'), to: '/app/personal-cloud' },
+    { key: 'sharing', icon: <ShareAltOutlined />, title: t('overview.manageSharing'), to: '/app/friends' },
+    { key: 'public', icon: <GlobalOutlined />, title: t('nav.publicArchives'), to: '/app/public-archives' },
+    { key: 'cloud', icon: <CloudOutlined />, title: t('overview.personalCloud'), to: '/app/personal-cloud' },
   ];
+
+  const openFromKeyboard = (event: KeyboardEvent<HTMLDivElement>, path: string) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    navigate(path);
+  };
 
   return (
     <>
-      <PageHeader title={t('overview.welcome', { name: user?.username ?? '' })} description={t('overview.description')} />
+      <PageHeader title={t('overview.welcome', { name: user?.username ?? '' })} description={t('overview.description')} actions={<Button type="primary" icon={<LinkOutlined />} onClick={() => navigate('/connect')}>{t('overview.connectClient')}</Button>} />
       <AsyncContent loading={state.loading} error={state.error} onRetry={state.reload}>
         {state.data && <>
           <div className="stat-grid">
-            <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/sessions?tab=collaboration')}>
+            <Card className="surface overview-stat-card" hoverable role="link" tabIndex={0} aria-label={t('overview.sessionCount')} onKeyDown={(event) => openFromKeyboard(event, '/app/sessions?tab=collaboration')} onClick={() => navigate('/app/sessions?tab=collaboration')}>
               <Statistic title={t('overview.sessionCount')} value={state.data.collaborationCount} prefix={<DatabaseOutlined />} />
             </Card>
-            <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/sessions?tab=personal')}>
+            <Card className="surface overview-stat-card" hoverable role="link" tabIndex={0} aria-label={t('overview.personalCount')} onKeyDown={(event) => openFromKeyboard(event, '/app/sessions?tab=personal')} onClick={() => navigate('/app/sessions?tab=personal')}>
               <Statistic title={t('overview.personalCount')} value={state.data.personalCount} prefix={<CloudOutlined />} />
             </Card>
-            <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/sessions?tab=collaboration')}>
+            <Card className="surface overview-stat-card" hoverable role="link" tabIndex={0} aria-label={t('overview.activeCollaborations')} onKeyDown={(event) => openFromKeyboard(event, '/app/sessions?tab=collaboration')} onClick={() => navigate('/app/sessions?tab=collaboration')}>
               <Statistic title={t('overview.activeCollaborations')} value={state.data.activeCount} prefix={<ShareAltOutlined />} />
             </Card>
-            <Card className="surface overview-stat-card" hoverable onClick={() => navigate('/app/public-archives')}>
+            <Card className="surface overview-stat-card" hoverable role="link" tabIndex={0} aria-label={t('overview.publicCount')} onKeyDown={(event) => openFromKeyboard(event, '/app/public-archives')} onClick={() => navigate('/app/public-archives')}>
               <Statistic title={t('overview.publicCount')} value={state.data.archiveCount} prefix={<GlobalOutlined />} />
             </Card>
           </div>
 
-          <Card className="surface" title={t('overview.quickActions')} style={{ marginBottom: 16 }}>
-            <div className="stat-grid">
-              {quickActions.map((action) => (
-                <Card key={action.key} size="small" className="surface overview-action-card" onClick={() => navigate(action.to)}>
-                  <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-                    <Typography.Text strong>{action.icon} {action.title}</Typography.Text>
-                    <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>{action.hint}</Typography.Paragraph>
-                    <Button type={action.primary ? 'primary' : 'default'} size="small" icon={<ArrowRightOutlined />} onClick={(event) => { event.stopPropagation(); navigate(action.to); }}>
-                      {action.title}
-                    </Button>
-                  </Space>
-                </Card>
-              ))}
-            </div>
-          </Card>
+          <div className="overview-quick-links" role="group" aria-label={t('overview.quickActions')}>
+            {quickActions.map((action) => <Button key={action.key} icon={action.icon} onClick={() => navigate(action.to)}>{action.title}</Button>)}
+          </div>
 
           <Card
             className="surface"

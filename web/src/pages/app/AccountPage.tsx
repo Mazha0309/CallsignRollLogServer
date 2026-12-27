@@ -39,7 +39,7 @@ export default function AccountPage() {
   return (
     <>
       {contextHolder}
-      <PageHeader title={t('account.title')} />
+      <PageHeader title={t('account.title')} description={t('account.description')} />
       {user?.mustChangePassword && <Alert type="warning" showIcon message={t('account.security')} description={t('account.newPassword')} style={{ marginBottom: 16 }} />}
       <Card className="surface account-connect-card" title={t('account.connectTitle')} extra={<Button type="primary" icon={<LinkOutlined />} onClick={() => navigate('/connect')}>{t('account.connectAction')}</Button>} style={{ marginBottom: 16 }}>
         <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>{t('account.connectHint')}</Typography.Paragraph>

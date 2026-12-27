@@ -36,7 +36,7 @@ export default function BackupsPage() {
       : action === 'safety'
         ? t('backup.safety')
         : t('backup.validate');
-  return <><PageHeader title={t('backup.title')} />
+  return <><PageHeader title={t('backup.title')} description={t('backup.description')} />
     <Alert showIcon type="info" title={t('backup.scope')} style={{ marginBottom: 16 }} />
     {queued ? <Card className="surface"><Alert showIcon type="warning" title={t('backup.queued')} description={t(status.data?.automaticRestart ? 'backup.restartAuto' : 'backup.restartManual')} /><Typography.Paragraph>{t('backup.reconnect')}</Typography.Paragraph><Button href="/login">{t('auth.login')}</Button></Card>
       : <AsyncContent loading={status.loading} error={status.error} onRetry={status.reload}>
