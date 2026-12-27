@@ -69,7 +69,18 @@ function SharedRecords() {
       </Card>
       <Card className="surface table-card" title={t('sessions.logs')} extra={<Space wrap><Input.Search allowClear placeholder={t('common.search')} onSearch={q=>{setPage(1);setQuery(q);}} />{current?.canEditLogs && <Button disabled={busy} onClick={()=>open()}>{t('common.create')}</Button>}</Space>}>
         <AsyncContent loading={logs.loading} error={logs.error} onRetry={logs.reload}>
-          <ResponsiveTable<LogRecord> rowKey="syncId" dataSource={logs.data?.items ?? []} pagination={{current:page,pageSize:50,total:logs.data?.total,showSizeChanger:false,onChange:setPage}} scroll={{x:700}} expandable={{expandedRowRender: row => <Descriptions column={{ xs: 1, sm: 2 }}>{fields.map(field=><Descriptions.Item key={field} label={t(field==='time'?'common.time':`logs.${field}`)}>{row[field]}</Descriptions.Item>)}</Descriptions>}} columns={[
+          <ResponsiveTable<LogRecord> rowKey="syncId" dataSource={logs.data?.items ?? []} pagination={{current:page,pageSize:50,total:logs.data?.total,showSizeChanger:false,onChange:setPage}} scroll={{x:700}} mobileCard={(record) => <Card size="small" className="mobile-record-card"><Space orientation="vertical" size={8} style={{ width: '100%' }}>
+            <Space wrap><strong>{record.callsign}</strong><span>{record.time}</span></Space>
+            <div className="mobile-record-fields">
+              {fields.filter((field) => field !== 'callsign' && field !== 'time' && record[field]).map((field) => (
+                <div className="mobile-record-field" key={field}><span className="mobile-record-label">{t(field === 'time' ? 'common.time' : `logs.${field}`)}</span><span className="mobile-record-value">{record[field]}</span></div>
+              ))}
+            </div>
+            <Space wrap>
+              {current?.canEditLogs && <Button size="small" disabled={busy} onClick={()=>open(record)}>{t('common.edit')}</Button>}
+              {current?.canDeleteLogs && <Popconfirm title={t('common.delete')} onConfirm={()=>current && mutate(current,{operation:'delete',syncId:record.syncId,...(typedSource==='personal'?{expectedRevision:current.snapshotRevision}:{baseVersion:record.version})})}><Button size="small" danger disabled={busy}>{t('common.delete')}</Button></Popconfirm>}
+            </Space>
+          </Space></Card>} expandable={{expandedRowRender: row => <Descriptions column={{ xs: 1, sm: 2 }}>{fields.map(field=><Descriptions.Item key={field} label={t(field==='time'?'common.time':`logs.${field}`)}>{row[field]}</Descriptions.Item>)}</Descriptions>}} columns={[
             { title: t('common.time'), dataIndex: 'time' },
             { title: t('logs.callsign'), dataIndex: 'callsign' },
             { title: t('logs.controller'), dataIndex: 'controller' },

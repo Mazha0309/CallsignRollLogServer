@@ -1,5 +1,5 @@
-import { DeleteOutlined, LockOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Form, Input, Popconfirm, Space, Tag, message } from 'antd';
+import { DeleteOutlined, LinkOutlined, LockOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Form, Input, Popconfirm, Space, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useAuth } from '../../AuthContext';
 import { ApiError, accountApi, type DeviceSession } from '../../api';
@@ -41,6 +41,9 @@ export default function AccountPage() {
       {contextHolder}
       <PageHeader title={t('account.title')} />
       {user?.mustChangePassword && <Alert type="warning" showIcon message={t('account.security')} description={t('account.newPassword')} style={{ marginBottom: 16 }} />}
+      <Card className="surface account-connect-card" title={t('account.connectTitle')} extra={<Button type="primary" icon={<LinkOutlined />} onClick={() => navigate('/connect')}>{t('account.connectAction')}</Button>} style={{ marginBottom: 16 }}>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>{t('account.connectHint')}</Typography.Paragraph>
+      </Card>
       <div className="content-grid">
         <Card className="surface" title={t('account.profile')}>
           <Form form={profileForm} layout="vertical" initialValues={{ username: user?.username }} onFinish={saveProfile}>

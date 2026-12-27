@@ -15,7 +15,7 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? `${error.message} (${error.code})` : error instanceof Error ? error.message : fallback;
 }
 
-export default function PublicArchiveListsPage() {
+export default function PublicArchiveListsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useI18n();
   const mobile = useMobileLayout();
   const [messageApi, contextHolder] = message.useMessage();
@@ -79,10 +79,10 @@ export default function PublicArchiveListsPage() {
   };
 
   return <>{contextHolder}
-    <PageHeader title={t('archives.memberTitle')} description={t('archives.memberDescription')} actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>} />
+    {!embedded && <PageHeader title={t('archives.memberTitle')} description={t('archives.memberDescription')} actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>} />}
     <Alert type="info" showIcon message={t('archives.flowHint')} style={{ marginBottom: 16 }} />
     {publishError && <Alert type="error" showIcon title={publishError} closable onClose={() => setPublishError(null)} style={{ marginBottom: 16 }} />}
-    <Card className="surface table-card" title={t('archives.lists')} extra={<Button icon={<ReloadOutlined />} onClick={lists.reload}>{t('common.refresh')}</Button>}>
+    <Card className="surface table-card" title={t('archives.lists')} extra={<Space wrap>{embedded && <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>}<Button icon={<ReloadOutlined />} onClick={lists.reload}>{t('common.refresh')}</Button></Space>}>
       <AsyncContent loading={lists.loading} error={lists.error} empty={!lists.loading && !lists.data?.items.length} onRetry={lists.reload}>
         {mobile ? (
           <List<PublicArchiveList>

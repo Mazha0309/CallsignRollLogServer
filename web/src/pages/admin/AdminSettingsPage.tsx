@@ -364,7 +364,7 @@ export default function AdminSettingsPage() {
                 <Checkbox>{t('settings.clearFixedInviteCode')}</Checkbox>
               </Form.Item>
             )}
-            <Button className="settings-save-button" type="primary" htmlType="submit" icon={<SaveOutlined />}>{t('common.save')}</Button>
+            <Button type="primary" htmlType="submit" icon={<SaveOutlined />}>{t('common.save')}</Button>
           </Form>
         </Card>
         <Card size="small" title={t('settings.oneTimeInvites')} style={{ marginBottom: 16 }}>
@@ -429,7 +429,6 @@ export default function AdminSettingsPage() {
           </Typography.Paragraph>
           <Space style={{ marginTop: 4 }}>
             <Button
-              className="settings-save-button"
               disabled={!filingHtml.trim()}
               onClick={() => openPending({ kind: 'saveFilingFooter', html: filingHtml })}
             >
@@ -539,6 +538,7 @@ export default function AdminSettingsPage() {
       onRetry={() => { operational.reload(); basic.reload(); llmCredential.reload(); }}
     >
       {operational.data && basic.data && <Card className="surface">
+        {anyDirty && <Alert type="warning" showIcon message={t('settings.dirtyHint')} style={{ marginBottom: 16 }} />}
         {operational.data.restartRequired && (
           <Alert
             type="warning"

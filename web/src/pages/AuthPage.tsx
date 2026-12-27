@@ -21,13 +21,19 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
   const [error, setError] = useState<string | null>(null);
   const [passwordChangeToken, setPasswordChangeToken] = useState<string | null>(null);
   const [inviteRequired, setInviteRequired] = useState(false);
+  const [inviteFieldVisible, setInviteFieldVisible] = useState(false);
   const legacyCompatibleLogin = isLegacyCompatibleLogin(mode, Boolean(passwordChangeToken));
   useEffect(() => {
     if (mode !== 'register') return;
     let active = true;
     serverApi.info().then(
-      (info) => { if (active) setInviteRequired(info.registrationInviteRequired === true); },
-      () => undefined,
+      (info) => {
+        if (!active) return;
+        const required = info.registrationInviteRequired === true;
+        setInviteRequired(required);
+        if (required) setInviteFieldVisible(true);
+      },
+      () => { if (active) setInviteFieldVisible(true); },
     );
     return () => { active = false; };
   }, [mode]);
@@ -64,8 +70,11 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
         }
       }
       if (reason instanceof ApiError && reason.code === 'REGISTRATION_INVITE_REQUIRED') {
+        setInviteFieldVisible(true);
+        setInviteRequired(true);
         setError(t('auth.inviteCodeRequired'));
       } else if (reason instanceof ApiError && reason.code === 'REGISTRATION_INVITE_INVALID') {
+        setInviteFieldVisible(true);
         setError(t('auth.inviteCodeInvalid'));
       } else {
         setError(reason instanceof ApiError ? `${reason.message} (${reason.code})` : t('auth.failed'));
@@ -101,7 +110,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
             {(mode === 'register' || mode === 'bootstrap' || passwordChangeToken) && <Form.Item label={t('auth.confirmPassword')} name="confirmPassword" dependencies={['password']} rules={[{ required: true }]}>
               <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
             </Form.Item>}
-            {mode === 'register' && inviteRequired && <Form.Item label={t('auth.inviteCode')} name="inviteCode" extra={t('auth.inviteCodeHint')} rules={[{ required: true }]}>
+            {mode === 'register' && (inviteRequired || inviteFieldVisible) && <Form.Item label={t('auth.inviteCode')} name="inviteCode" extra={t('auth.inviteCodeHint')} rules={inviteRequired ? [{ required: true }] : []}>
               <Input autoComplete="off" />
             </Form.Item>}
             <Button block type="primary" htmlType="submit" loading={submitting}>{passwordChangeToken ? t('common.save') : mode === 'login' ? t('auth.login') : mode === 'register' ? t('auth.register') : t('auth.bootstrap')}</Button>

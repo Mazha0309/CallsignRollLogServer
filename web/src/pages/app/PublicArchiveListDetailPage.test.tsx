@@ -229,7 +229,7 @@ describe('PublicArchiveListDetailPage', () => {
     renderPage();
     const user = userEvent.setup();
     let row = (await screen.findByText('Snapshot A')).closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: /^refresh$/i }));
+    await user.click(within(row).getByRole('button', { name: /refresh snapshot/i }));
     expect(archiveApi.refreshSession).toHaveBeenCalledWith('list-1', 'snapshot-a');
     await screen.findByText('Refreshed A');
 

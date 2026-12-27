@@ -1,7 +1,7 @@
 import { EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { Button, Card, Checkbox, Input, List, Select, Space, Table, Tabs, Typography } from 'antd';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { accountApi } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { AsyncContent } from '../../components/AsyncContent';
@@ -14,6 +14,10 @@ import type { AccountSessionSummary } from '../../types';
 
 type SessionTab = 'all' | 'collaboration' | 'personal' | 'shared';
 
+function parseTab(value: string | null): SessionTab {
+  return value === 'collaboration' || value === 'personal' || value === 'shared' ? value : 'all';
+}
+
 export default function SessionsPage() {
   const { user } = useAuth();
   return <SessionHistory key={user?.id} />;
@@ -23,18 +27,32 @@ function SessionHistory() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const mobile = useMobileLayout();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = parseTab(searchParams.get('tab'));
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<SessionTab>('all');
+  const [tab, setTab] = useState<SessionTab>(requestedTab);
   const [status, setStatus] = useState<string>();
   const [role, setRole] = useState<string>();
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   useEffect(() => {
+    setTab(requestedTab);
+  }, [requestedTab]);
+  useEffect(() => {
     setPage(1);
     if (tab === 'personal' || tab === 'shared') setRole(undefined);
   }, [tab]);
+  const changeTab = (next: SessionTab) => {
+    setTab(next);
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next === 'all') params.delete('tab');
+      else params.set('tab', next);
+      return params;
+    }, { replace: true });
+  };
   useEffect(() => setPage(1), [query, status, role, includeDeleted]);
   const catalog = useAsync(() => accountApi.allSessionCatalog({
     q: query || undefined,
@@ -82,6 +100,15 @@ function SessionHistory() {
     : tab === 'personal' ? t('sessions.hintPersonal')
       : tab === 'shared' ? t('sessions.hintShared')
         : t('sessions.hintAll');
+  const emptyDescription = tab === 'collaboration' ? t('sessions.emptyCollaboration')
+    : tab === 'personal' ? t('sessions.emptyPersonal')
+      : tab === 'shared' ? t('sessions.emptyShared')
+        : t('sessions.emptyAll');
+  const emptyAction = tab === 'shared'
+    ? <Button onClick={() => navigate('/app/friends?tab=account')}>{t('sessions.goSharing')}</Button>
+    : tab === 'personal'
+      ? <Button onClick={() => navigate('/app/personal-cloud')}>{t('sessions.goPersonalCloud')}</Button>
+      : <Button type="primary" onClick={() => navigate('/connect')}>{t('sessions.connectClient')}</Button>;
 
   const roleLabel = (row: AccountSessionSummary) =>
     row.role ? <SessionRoleTag role={row.role} /> : t('sessionSource.personalOwner');
@@ -164,12 +191,12 @@ function SessionHistory() {
     <PageHeader
       title={t('sessions.unifiedTitle')}
       description={t('sessions.unifiedDescription')}
-      actions={<Space wrap><Button onClick={() => navigate('/app/sharing')}>{t('sharing.title')}</Button><Button icon={<ReloadOutlined />} onClick={() => { catalog.reload(); shared.reload(); }}>{t('common.refresh')}</Button></Space>}
+      actions={<Space wrap><Button onClick={() => navigate('/app/friends?tab=account')}>{t('sharing.title')}</Button><Button icon={<ReloadOutlined />} onClick={() => { catalog.reload(); shared.reload(); }}>{t('common.refresh')}</Button></Space>}
     />
     <Card className="surface session-tabs-card" styles={{ body: { paddingBottom: 8 } }}>
       <Tabs
         activeKey={tab}
-        onChange={(key) => setTab(key as SessionTab)}
+        onChange={(key) => changeTab(key as SessionTab)}
         items={[
           { key: 'all', label: t('sessions.tabAll') },
           { key: 'collaboration', label: t('sessions.tabCollaboration') },
@@ -184,6 +211,8 @@ function SessionHistory() {
         loading={catalog.loading || (needsShared && shared.loading)}
         error={catalog.error ?? (needsShared ? shared.error : null)}
         empty={!catalog.loading && !(needsShared && shared.loading) && items.length === 0}
+        emptyDescription={emptyDescription}
+        emptyAction={emptyAction}
         onRetry={() => { catalog.reload(); shared.reload(); }}
       >
         {mobile ? (

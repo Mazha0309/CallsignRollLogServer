@@ -17,11 +17,10 @@ const SessionDetailPage = lazy(() => import('./pages/app/SessionDetailPage'));
 const PersonalSessionDetailPage = lazy(() => import('./pages/app/PersonalSessionDetailPage'));
 const AccountPage = lazy(() => import('./pages/app/AccountPage'));
 const ConnectPage = lazy(() => import('./pages/ConnectPage'));
-const SharingPage = lazy(() => import('./pages/app/SharingPage'));
 const FriendsPage = lazy(() => import('./pages/app/FriendsPage'));
 const SharedSessionDetailPage = lazy(() => import('./pages/app/SharedSessionDetailPage'));
 const PersonalCloudPage = lazy(() => import('./pages/app/PersonalCloudPage'));
-const PublicArchiveListsPage = lazy(() => import('./pages/app/PublicArchiveListsPage'));
+const PublicHubPage = lazy(() => import('./pages/app/PublicHubPage'));
 const PublicArchiveListDetailPage = lazy(() => import('./pages/app/PublicArchiveListDetailPage'));
 const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
@@ -74,10 +73,10 @@ function AppRoutes() {
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
         <Route path="sessions/shared/:source/:sessionId" element={<SharedSessionDetailPage />} />
         <Route path="friends" element={<FriendsPage />} />
-        <Route path="sharing" element={<Navigate to="/app/friends" replace />} />
-        <Route path="legacy-sharing" element={<SharingPage />} />
+        <Route path="sharing" element={<Navigate to="/app/friends?tab=account" replace />} />
+        <Route path="legacy-sharing" element={<Navigate to="/app/friends?tab=account" replace />} />
         <Route path="personal-cloud" element={<PersonalCloudPage />} />
-        <Route path="public-archives" element={<PublicArchiveListsPage />} />
+        <Route path="public-archives" element={<PublicHubPage />} />
         <Route path="public-archives/:listId" element={<PublicArchiveListDetailPage />} />
         <Route path="account" element={<AccountPage />} />
       </Route>

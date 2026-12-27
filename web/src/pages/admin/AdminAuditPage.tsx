@@ -70,6 +70,16 @@ export default function AdminAuditPage() {
           dataSource={state.data?.items ?? []}
           pagination={{ current: page, pageSize, total: state.data?.total, showSizeChanger: true, onChange: (next, size) => { setPage(next); setPageSize(size); } }}
           scroll={{ x: 1050 }}
+          mobileCard={(row) => {
+            const key = auditActionLabel(row.action);
+            return <Card size="small" className="mobile-record-card"><Space orientation="vertical" size={8} style={{ width: '100%' }}>
+              <strong>{new Date(row.occurredAt).toLocaleString(locale)}</strong>
+              <Tag title={row.action}>{key ? t(key) : row.action}</Tag>
+              <div className="mobile-record-field"><span className="mobile-record-label">{t('audit.actor')}</span><span className="mobile-record-value">{row.actorUserId ?? '—'}</span></div>
+              <div className="mobile-record-field"><span className="mobile-record-label">{t('audit.target')}</span><span className="mobile-record-value">{row.targetId ?? row.sessionId ?? '—'}</span></div>
+              {row.reason && <div className="mobile-record-field"><span className="mobile-record-label">{t('admin.reason')}</span><span className="mobile-record-value">{row.reason}</span></div>}
+            </Space></Card>;
+          }}
           expandable={{
             expandedRowRender: (row) => (
               <div>

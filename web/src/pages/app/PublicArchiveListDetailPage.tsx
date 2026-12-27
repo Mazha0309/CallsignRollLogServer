@@ -43,7 +43,13 @@ export default function PublicArchiveListDetailPage() {
   const togglePublished = async (published: boolean) => {
     setPublishing(true);
     try {
-      await mutate(() => published ? archiveApi.unpublish(listId) : archiveApi.publish(listId));
+      if (published) await archiveApi.unpublish(listId);
+      else await archiveApi.publish(listId);
+      reload();
+    } catch (error) {
+      messageApi.error(error instanceof ApiError && error.code === 'ARCHIVE_LIST_EMPTY'
+        ? t('archives.emptyPublishError')
+        : errorMessage(error, t('error.default')));
     } finally {
       setPublishing(false);
     }
@@ -68,7 +74,7 @@ export default function PublicArchiveListDetailPage() {
             void mutate(() => archiveApi.reorderSessions(listId, ordered.map((item) => item.id)));
           };
           return <Space wrap>
-            <Button onClick={() => void mutate(() => archiveApi.refreshSession(listId, row.id))}>{t('common.refresh')}</Button>
+            <Button onClick={() => void mutate(() => archiveApi.refreshSession(listId, row.id))}>{t('archives.refreshSnapshot')}</Button>
             <Button disabled={index <= 0} onClick={() => move(-1)}>{t('archives.moveUp')}</Button>
             <Button disabled={index < 0 || index >= sessions.length - 1} onClick={() => move(1)}>{t('archives.moveDown')}</Button>
             <Popconfirm title={t('archives.removeSnapshotConfirm')} onConfirm={() => void mutate(() => archiveApi.removeSession(listId, row.id))}>
@@ -87,9 +93,9 @@ export default function PublicArchiveListDetailPage() {
             <Space wrap>
               <Typography.Text>{t('archives.owner')}: <span>{list.ownerUsername}</span></Typography.Text>
               <Tag color={list.isPublished ? 'green' : 'default'}>{list.isPublished ? t('archives.published') : t('archives.unpublished')}</Tag>
-              <Typography.Text>{list.displayAlias ?? publicUrl}</Typography.Text>
+              {list.isPublished && <Typography.Text copyable={{ text: `${window.location.origin}${publicUrl}` }}>{list.displayAlias ?? publicUrl}</Typography.Text>}
               {canManageContents && <Button type="primary" loading={publishing} onClick={() => void togglePublished(list.isPublished)}>{list.isPublished ? t('archives.unpublish') : t('archives.publish')}</Button>}
-              <Button icon={<CopyOutlined />} onClick={() => void copy(publicUrl)}>{t('archives.copyPublicLink')}</Button>
+              {list.isPublished && <Button icon={<CopyOutlined />} onClick={() => void copy(publicUrl)}>{t('archives.copyPublicLink')}</Button>}
               {list.isPublished && <Button icon={<LinkOutlined />} href={publicUrl} target="_blank">{t('archives.openPublicPage')}</Button>}
             </Space>
           </Card>
