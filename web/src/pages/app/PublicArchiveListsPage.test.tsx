@@ -49,6 +49,8 @@ describe('PublicArchiveListsPage', () => {
     ], page: 1, pageSize: 25, total: 2, totalPages: 1 });
 
     renderPage();
+    expect(screen.queryByText('From archive to public page')).toBeNull();
+    expect(screen.queryByText(/Flow: create an archive/)).toBeNull();
     const aliased = (await screen.findByText('Aliased net')).closest<HTMLElement>('.archive-list-card')!;
     expect(within(aliased).getByText(/BA1ABC/)).not.toBeNull();
     expect(within(aliased).getByText(/BR5AI/)).not.toBeNull();

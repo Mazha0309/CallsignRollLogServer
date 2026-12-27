@@ -88,10 +88,6 @@ export default function PublicArchiveListsPage({ embedded = false }: { embedded?
 
   return <>{contextHolder}
     {!embedded && <PageHeader title={t('archives.memberTitle')} description={t('archives.memberDescription')} actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>} />}
-    <div className="archive-flow-banner">
-      <span className="archive-flow-mark" aria-hidden="true">01—03</span>
-      <div><Typography.Text strong>{t('archives.flowTitle')}</Typography.Text><Typography.Text type="secondary">{t('archives.flowHint')}</Typography.Text></div>
-    </div>
     <Card className="surface table-card" title={t('archives.lists')} extra={<Space wrap>{embedded && <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>}<Button icon={<ReloadOutlined />} onClick={lists.reload}>{t('common.refresh')}</Button></Space>}>
       <AsyncContent loading={lists.loading} error={lists.error} empty={!lists.loading && !lists.data?.items.length} onRetry={lists.reload}>
         <div className={`archive-list-grid${mobile ? ' archive-list-grid-mobile' : ''}`}>
