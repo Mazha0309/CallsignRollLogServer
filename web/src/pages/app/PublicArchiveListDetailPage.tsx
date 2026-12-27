@@ -152,12 +152,12 @@ export default function PublicArchiveListDetailPage() {
                   </List.Item>}
                 />
               ) : (
-                <Table<PublicArchiveSession> rowKey="id" dataSource={list.sessions} pagination={false} locale={{ emptyText: t('archives.snapshotUnavailable') }} columns={[
-                  { title: t('sessions.session'), dataIndex: 'title' },
-                  { title: t('sessions.logs'), dataIndex: 'logCount', width: 100 },
-                  { title: t('archives.snapshotTime'), dataIndex: 'snapshotAt', width: 190, render: (value) => new Date(value).toLocaleString(locale) },
-                  { title: t('archives.sourceStatus'), dataIndex: 'sourceStatus', width: 150, render: (value: PublicArchiveSession['sourceStatus']) => <Tag color={value === 'active' ? 'blue' : 'default'}>{value === 'active' ? t('archives.activeAtSnapshot') : t('archives.closedAtSnapshot')}</Tag> },
-                  { title: t('common.actions'), render: (_: unknown, row) => canManageContents && snapshotActions(row) },
+                <Table<PublicArchiveSession> className="archive-session-table" rowKey="id" dataSource={list.sessions} pagination={false} scroll={{ x: 710 }} locale={{ emptyText: t('archives.snapshotUnavailable') }} columns={[
+                  { title: t('sessions.session'), dataIndex: 'title', width: 190 },
+                  { title: t('sessions.logs'), dataIndex: 'logCount', width: 70 },
+                  { title: t('archives.snapshotTime'), dataIndex: 'snapshotAt', width: 150, render: (value) => new Date(value).toLocaleString(locale) },
+                  { title: t('archives.sourceStatus'), dataIndex: 'sourceStatus', width: 120, render: (value: PublicArchiveSession['sourceStatus']) => <Tag color={value === 'active' ? 'blue' : 'default'}>{value === 'active' ? t('archives.activeAtSnapshot') : t('archives.closedAtSnapshot')}</Tag> },
+                  { title: t('common.actions'), width: 180, render: (_: unknown, row) => canManageContents && snapshotActions(row) },
                 ]} />
               )
             ) : <div className="empty-state">{t('archives.snapshotUnavailable')}</div>}

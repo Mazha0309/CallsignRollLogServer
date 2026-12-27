@@ -74,6 +74,8 @@ describe('PublicArchiveListDetailPage', () => {
     expect(screen.queryByText('02—03')).toBeNull();
     expect(screen.getByText('2 saved sessions')).not.toBeNull();
     await screen.findByText('Snapshot A');
+    const sessionTable = contentCard.querySelector('.archive-session-table table');
+    expect(sessionTable?.getAttribute('style')).toContain('width: 710px');
     expect(screen.getByText('Snapshot B')).not.toBeNull();
   });
 
