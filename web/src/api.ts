@@ -776,7 +776,7 @@ export const adminApi = {
       headers: { 'X-Admin-Access-Id': accessId },
     })),
   session: (sessionId: string, accessId: string) => unwrap(api.get<AdminSessionDetails>(`/admin/sessions/${encodeURIComponent(sessionId)}`, { headers: { 'X-Admin-Access-Id': accessId } })),
-  sessionLogs: (sessionId: string, accessId: string, params: { page: number; pageSize: number; q?: string; includeDeleted?: boolean }) =>
+  sessionLogs: (sessionId: string, accessId: string, params: { page: number; pageSize: number; q?: string; includeDeleted?: boolean; sort?: 'timeAsc' | 'timeDesc' }) =>
     unwrap(api.get<Page<LogRecord>>(`/admin/sessions/${encodeURIComponent(sessionId)}/logs`, { params, headers: { 'X-Admin-Access-Id': accessId } })),
   sessionMembers: (sessionId: string, accessId: string) =>
     unwrap(api.get<{ items: AdminMember[] }>(`/admin/sessions/${encodeURIComponent(sessionId)}/members`, { headers: { 'X-Admin-Access-Id': accessId } })),

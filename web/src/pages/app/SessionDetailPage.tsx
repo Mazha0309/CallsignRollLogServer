@@ -23,6 +23,7 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Segmented,
   Select,
   Space,
   Tabs,
@@ -68,13 +69,14 @@ function LogsTab({ session }: { session: SessionSummary }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'timeAsc' | 'timeDesc'>('timeDesc');
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [editing, setEditing] = useState<LogRecord | null>(null);
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm<LogPatch>();
   const state = useAsync(() => sessionsApi.logs(session.sessionId, {
-    page, pageSize, q: search || undefined, includeDeleted, sort: 'timeDesc',
-  }), [session.sessionId, page, pageSize, search, includeDeleted]);
+    page, pageSize, q: search || undefined, includeDeleted, sort,
+  }), [session.sessionId, page, pageSize, search, includeDeleted, sort]);
   useEffect(() => {
     if (editing) form.setFieldsValue({
       time: editing.time, controller: editing.controller, callsign: editing.callsign,
@@ -145,6 +147,15 @@ function LogsTab({ session }: { session: SessionSummary }) {
         <div className="workspace-toolbar">
           <Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('common.search')} onSearch={(value) => { setPage(1); setSearch(value.trim()); }} />
           <Checkbox checked={includeDeleted} onChange={(event) => { setPage(1); setIncludeDeleted(event.target.checked); }}>{t('logs.includeDeleted')}</Checkbox>
+          <Segmented
+            size="small"
+            value={sort}
+            onChange={(value) => { setPage(1); setSort(value as 'timeAsc' | 'timeDesc'); }}
+            options={[
+              { value: 'timeDesc', label: t('logs.newestFirst') },
+              { value: 'timeAsc', label: t('logs.oldestFirst') },
+            ]}
+          />
           <div className="workspace-toolbar-spacer" />
           <ExcelCorrectionActions session={session} onApplied={state.reload} />
         </div>

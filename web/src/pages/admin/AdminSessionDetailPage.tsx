@@ -20,6 +20,7 @@ import {
   Form,
   Input,
   Modal,
+  Segmented,
   Select,
   Space,
   Statistic,
@@ -61,12 +62,13 @@ function AdminLogs({ session, accessId, danger }: { session: AdminSessionDetails
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<'timeAsc' | 'timeDesc'>('timeDesc');
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [editing, setEditing] = useState<LogRecord | null>(null);
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm<LogPatch>();
   const [messageApi, contextHolder] = message.useMessage();
-  const state = useAsync(() => adminApi.sessionLogs(sessionId, accessId, { page, pageSize, q: query || undefined, includeDeleted }), [sessionId, accessId, page, pageSize, query, includeDeleted]);
+  const state = useAsync(() => adminApi.sessionLogs(sessionId, accessId, { page, pageSize, q: query || undefined, includeDeleted, sort }), [sessionId, accessId, page, pageSize, query, includeDeleted, sort]);
   useEffect(() => { if (editing) form.setFieldsValue(editing); }, [editing, form]);
   useEffect(() => {
     if (sessionDeleted) {
@@ -113,6 +115,15 @@ function AdminLogs({ session, accessId, danger }: { session: AdminSessionDetails
       <div className="workspace-toolbar">
         <Input.Search className="table-toolbar-search" allowClear prefix={<SearchOutlined />} placeholder={t('common.search')} onSearch={(value) => { setPage(1); setQuery(value.trim()); }} />
         <Checkbox checked={includeDeleted} onChange={(event) => { setPage(1); setIncludeDeleted(event.target.checked); }}>{t('logs.includeDeleted')}</Checkbox>
+        <Segmented
+          size="small"
+          value={sort}
+          onChange={(value) => { setPage(1); setSort(value as 'timeAsc' | 'timeDesc'); }}
+          options={[
+            { value: 'timeDesc', label: t('logs.newestFirst') },
+            { value: 'timeAsc', label: t('logs.oldestFirst') },
+          ]}
+        />
         {!sessionDeleted && <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditing(null); setCreating(true); form.resetFields(); form.setFieldsValue({ time: new Date().toISOString(), controller: '', callsign: '', rstSent: null, rstRcvd: null, qth: null, device: null, power: null, antenna: null, height: null, remarks: null }); }}>{t('common.create')}</Button>}
         <div className="workspace-toolbar-spacer" />
         <ExcelCorrectionActions administrator session={{ sessionId, status: session.status, role: 'owner', deletedAt: session.deletedAt }} onApplied={state.reload} />

@@ -1297,6 +1297,15 @@ export function createAdminGovernanceV1Router(
       const q = queryScalar(req, 'q')?.trim();
       const controller = queryScalar(req, 'controller')?.trim();
       const includeDeleted = booleanQuery(req, 'includeDeleted');
+      const sort = queryScalar(req, 'sort') ?? 'timeAsc';
+      const orderBy = sort === 'timeAsc'
+        ? 'l.time ASC, l.sync_id ASC'
+        : sort === 'timeDesc'
+          ? 'l.time DESC, l.sync_id DESC'
+          : null;
+      if (!orderBy) {
+        throw new AppError(422, 'VALIDATION_FAILED', 'sort is invalid', { field: 'sort' });
+      }
       const db = database();
       currentSession(db, sessionId);
       const clauses = ['l.session_id = ?'];
@@ -1316,7 +1325,7 @@ export function createAdminGovernanceV1Router(
         .get(...params) as { count: number };
       const rows = db.prepare(`
         SELECT * FROM logs l WHERE ${where}
-        ORDER BY l.time ASC, l.sync_id ASC
+        ORDER BY ${orderBy}
         LIMIT ? OFFSET ?
       `).all(...params, pageSize, (page - 1) * pageSize) as LogRow[];
       auditSensitiveRead(db, req, sessionId, includeDeleted

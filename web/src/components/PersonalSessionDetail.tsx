@@ -12,6 +12,7 @@ import {
   Checkbox,
   Descriptions,
   Input,
+  Segmented,
   Space,
   Statistic,
   Tabs,
@@ -68,14 +69,15 @@ function ReadOnlyLogs({ sessionId, loadLogs }: {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<'timeAsc' | 'timeDesc'>('timeDesc');
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const state = useAsync(() => loadLogs({
     page,
     pageSize,
     q: search || undefined,
     includeDeleted,
-    sort: 'timeDesc',
-  }), [sessionId, page, pageSize, search, includeDeleted]);
+    sort,
+  }), [sessionId, page, pageSize, search, includeDeleted, sort]);
   const columns = [
     { title: t('common.time'), dataIndex: 'time', width: 170, render: (value: string) => timestamp(value, locale) },
     { title: t('logs.callsign'), dataIndex: 'callsign', width: 110, render: (value: string, row: LogRecord) => <Space size={4} wrap><Typography.Text strong>{value}</Typography.Text>{row.deletedAt && <Tag color="red">{t('session.deleted')}</Tag>}</Space> },
@@ -102,6 +104,15 @@ function ReadOnlyLogs({ sessionId, loadLogs }: {
         <Checkbox checked={includeDeleted} onChange={(event) => { setPage(1); setIncludeDeleted(event.target.checked); }}>
           {t('logs.includeDeleted')}
         </Checkbox>
+        <Segmented
+          size="small"
+          value={sort}
+          onChange={(value) => { setPage(1); setSort(value as 'timeAsc' | 'timeDesc'); }}
+          options={[
+            { value: 'timeDesc', label: t('logs.newestFirst') },
+            { value: 'timeAsc', label: t('logs.oldestFirst') },
+          ]}
+        />
       </div>
       <AsyncContent loading={state.loading} error={state.error} empty={!state.loading && !state.data?.items.length} emptyDescription={search ? t('logs.searchEmpty') : t('logs.empty')} onRetry={state.reload}>
         <ResponsiveTable<LogRecord>
