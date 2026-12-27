@@ -315,7 +315,7 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
     ? [...directory.sessions]
       .filter((session) => session.title.toLocaleUpperCase(locale).includes(normalizedQuery))
       .sort((left, right) => {
-        const order = left.closedAt.localeCompare(right.closedAt);
+        const order = left.snapshotAt.localeCompare(right.snapshotAt);
         return directorySortOrder === 'asc' ? order : -order;
       })
     : [];
@@ -385,7 +385,8 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
             <ArchiveSessionLink className="archive-session-card" key={session.id} route={route} archiveSessionId={session.id}>
               <span className="archive-card-kicker">{t('archivedSession')}<span aria-hidden="true">↗</span></span>
               <strong>{session.title}</strong>
-              <time dateTime={session.closedAt}>{formatTimestamp(session.closedAt, locale)}</time>
+              <time dateTime={session.snapshotAt}>{formatTimestamp(session.snapshotAt, locale)}</time>
+              <small>{session.sourceStatus === 'active' ? t('archiveActiveAtCapture') : t('archiveClosedAtCapture')}</small>
               <small>{t('archiveRecordCount', { count: session.logCount.toLocaleString(locale) })}</small>
             </ArchiveSessionLink>
           )) : <div className="empty-history">{directory.sessions.length ? t('noSearchResults') : t('noRecords')}</div>}
@@ -398,7 +399,7 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   return (
     <div className="app-shell">{shellHeader}<main className="content archive-content">
       <nav className="archive-breadcrumb" aria-label={t('archiveDirectory')}><ArchiveBreadcrumb route={route}>{t('backToArchive')}</ArchiveBreadcrumb><span>/</span><span>{sessionDetail.session.title}</span></nav>
-      <section className="session-heading"><div><div className="eyebrow"><span className="read-only-badge">{t('readOnly')}</span><span>{t('archivedSession')}</span></div><h1>{sessionDetail.session.title}</h1></div><div className="archive-meta"><time dateTime={sessionDetail.session.closedAt}>{formatTimestamp(sessionDetail.session.closedAt, locale)}</time><span>{t('archiveRecordCount', { count: sessionDetail.session.logCount.toLocaleString(locale) })}</span></div></section>
+      <section className="session-heading"><div><div className="eyebrow"><span className="read-only-badge">{t('readOnly')}</span><span>{t('archivedSession')}</span></div><h1>{sessionDetail.session.title}</h1></div><div className="archive-meta"><span>{t('archiveCapturedAt')}</span><time dateTime={sessionDetail.session.snapshotAt}>{formatTimestamp(sessionDetail.session.snapshotAt, locale)}</time><span>{sessionDetail.session.sourceStatus === 'active' ? t('archiveActiveAtCapture') : t('archiveClosedAtCapture')}</span><span>{t('archiveRecordCount', { count: sessionDetail.session.logCount.toLocaleString(locale) })}</span></div></section>
       <p className="archive-snapshot-note"><span aria-hidden="true">▣</span>{t('archiveSnapshotNotice')}</p>
       <section className="history-panel"><div className="history-heading"><div className="history-title"><div className="history-title-row"><h2>{t('history')}</h2><label className="select-control"><span className="sr-only">{t('archiveSort')}</span><select aria-label={t('archiveSort')} value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as 'asc' | 'desc'); setPage(1); }}><option value="asc">{t('archiveOldestFirst')}</option><option value="desc">{t('archiveNewestFirst')}</option></select></label></div><p>{t('archiveHistoryHint')}</p></div><label className="search-field"><span className="sr-only">{t('searchPlaceholder')}</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('searchPlaceholder')} /></label></div>
         {visibleLogs.length ? <div className="archive-record-grid">{visibleLogs.map((log) => <LogCard className="log-card archive-log-card" key={log.ordinal} log={log} ordinal={log.ordinal} locale={locale} t={t} />)}</div> : <div className="empty-history">{sessionDetail.logs.length ? t('noSearchResults') : t('noRecords')}</div>}

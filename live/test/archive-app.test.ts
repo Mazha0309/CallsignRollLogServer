@@ -14,7 +14,7 @@ const directory = {
   id: 'list-1',
   title: 'BR5AI activity archive',
   sessions: [{
-    id: 'archive-1', title: 'June net', closedAt: '2026-06-01T12:00:00.000Z', displayOrder: 0, logCount: 2,
+    id: 'archive-1', title: 'June net', closedAt: '2026-06-01T12:00:00.000Z', sourceStatus: 'closed', snapshotAt: '2026-06-01T12:00:00.000Z', displayOrder: 0, logCount: 2,
   }],
 };
 
@@ -83,7 +83,7 @@ test('archive directory summarizes, searches, and sorts completed sessions', asy
     ...directory,
     sessions: [
       ...directory.sessions,
-      { id: 'archive-2', title: 'May net', closedAt: '2026-05-01T12:00:00.000Z', displayOrder: 1, logCount: 5 },
+      { id: 'archive-2', title: 'May net', closedAt: '2026-05-01T12:00:00.000Z', sourceStatus: 'closed', snapshotAt: '2026-05-01T12:00:00.000Z', displayOrder: 1, logCount: 5 },
     ],
   };
   const view = await renderArchive({ kind: 'list', alias: 'BR5AI' }, response);

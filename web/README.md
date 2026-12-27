@@ -35,10 +35,10 @@ authenticated client's token or cookie state.
 ## Public archive workspace
 
 The authenticated member workspace at `/app/public-archives` manages static
-public archive lists made from closed personal or collaboration sessions. An
-owner or list member can edit titles, publish/unpublish, add and remove copied
-sessions, refresh a snapshot explicitly, and reorder content. Only the owner or
-an administrator can manage list members and source accounts.
+public archive lists made from active or closed personal and collaboration
+sessions. An owner or list member can edit titles, publish/unpublish, add and
+remove copied sessions, refresh a snapshot explicitly, and reorder content.
+Only the owner or an administrator can manage list members and source accounts.
 
 Administrators also have `/admin/public-archives`, where they can inspect all
 lists and create, replace, or delete root aliases. An alias produces public

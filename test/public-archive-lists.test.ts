@@ -22,6 +22,7 @@ import {
   addArchiveSource,
   createArchiveList,
   createArchiveSnapshot,
+  createArchiveSnapshots,
   getArchiveList,
   listArchiveCandidateAccounts,
   listArchiveLists,
@@ -83,12 +84,14 @@ test('archive service enforces management boundaries and preserves immutable sna
       VALUES ('membership-member-active', 'active', 'member', 'viewer', 1, ?, ?)`).run(now, now);
     db.prepare(`INSERT INTO session_members (id, session_id, user_id, role, version, created_at, updated_at)
       VALUES ('membership-member-deleted', 'deleted', 'member', 'viewer', 1, ?, ?)`).run(now, now);
-    await assert.rejects(async () => createArchiveSnapshot(db, list.id, actors.member, {
+    const activeArchive = createArchiveSnapshot(db, list.id, actors.member, {
       sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'active',
-    }), { code: 'ARCHIVE_SESSION_NOT_CLOSED' });
+    });
+    assert.equal(activeArchive.sourceStatus, 'active');
+    assert.equal(activeArchive.closedAt, activeArchive.snapshotAt);
     await assert.rejects(async () => createArchiveSnapshot(db, list.id, actors.member, {
       sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'deleted',
-    }), { code: 'ARCHIVE_SESSION_NOT_CLOSED' });
+    }), { code: 'ARCHIVE_SESSION_UNAVAILABLE' });
     await assert.rejects(async () => createArchiveSnapshot(db, list.id, actors.member, {
       sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'closed',
     }), { code: 'ARCHIVE_LIST_FORBIDDEN' });
@@ -168,21 +171,23 @@ test('archive service manages source catalog and list lifecycle', async () => {
     addArchiveMember(db, list.id, actors.owner, 'member');
     addArchiveSource(db, list.id, actors.owner, 'other');
     db.prepare(`INSERT INTO session_members (id, session_id, user_id, role, version, created_at, updated_at)
+      VALUES ('membership-member-active-catalog', 'active', 'member', 'viewer', 1, ?, ?)`).run(now, now);
+    db.prepare(`INSERT INTO session_members (id, session_id, user_id, role, version, created_at, updated_at)
       VALUES ('membership-member-closed-catalog', 'closed', 'member', 'viewer', 1, ?, ?)`).run(now, now);
     db.prepare(`INSERT INTO session_members (id, session_id, user_id, role, version, created_at, updated_at)
       VALUES ('membership-member-other-closed', 'other-closed', 'member', 'viewer', 1, ?, ?)`).run(now, now);
-    assert.equal(listAvailableArchiveSessions(db, list.id, actors.owner, { page: 1, pageSize: 25, includeDeleted: false }).items.length, 1);
+    assert.equal(listAvailableArchiveSessions(db, list.id, actors.owner, { page: 1, pageSize: 25, includeDeleted: false }).items.length, 2);
     const memberCatalog = listAvailableArchiveSessions(db, list.id, actors.member, { page: 1, pageSize: 25, includeDeleted: false });
-    assert.equal(memberCatalog.total, 2);
+    assert.equal(memberCatalog.total, 3);
     assert.deepEqual(
       memberCatalog.items.map((item) => item.sessionId).sort(),
-      ['closed', 'other-closed'],
+      ['active', 'closed', 'other-closed'],
     );
     const collaborationPage = listAvailableArchiveSessions(db, list.id, actors.member, {
       page: 2, pageSize: 1, source: 'collaboration', includeDeleted: false,
     });
-    assert.equal(collaborationPage.total, 2);
-    assert.equal(collaborationPage.totalPages, 2);
+    assert.equal(collaborationPage.total, 3);
+    assert.equal(collaborationPage.totalPages, 3);
     assert.equal(collaborationPage.items.length, 1);
     assert.equal(collaborationPage.items[0].source, 'collaboration');
     const personalPage = listAvailableArchiveSessions(db, list.id, actors.member, {
@@ -213,7 +218,7 @@ test('archive service manages source catalog and list lifecycle', async () => {
   } finally { db.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
-test('archive service snapshots only closed non-deleted personal-cloud records', async () => {
+test('archive service snapshots active and closed non-deleted personal-cloud records', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'openlogtool-public-archives-personal-'));
   const db = openDatabase(join(directory, 'test.db'));
   try {
@@ -231,15 +236,36 @@ test('archive service snapshots only closed non-deleted personal-cloud records',
     const list = createArchiveList(db, actors.owner, 'Personal archive');
     const archive = createArchiveSnapshot(db, list.id, actors.owner, { sourceUserId: 'owner', sourceKind: 'personal', sourceSessionId: 'personal-closed' });
     assert.equal(db.prepare('SELECT remarks FROM public_archive_list_logs WHERE archive_session_id = ?').pluck().get(archive.id), 'frozen');
+    const activeArchive = createArchiveSnapshot(db, list.id, actors.owner, { sourceUserId: 'owner', sourceKind: 'personal', sourceSessionId: 'personal-active' });
+    assert.equal(activeArchive.sourceStatus, 'active');
     await assert.rejects(async () => createArchiveSnapshot(db, list.id, actors.owner, {
       sourceUserId: 'owner', sourceKind: 'personal', sourceSessionId: 'personal-deleted',
-    }), { code: 'ARCHIVE_SESSION_NOT_CLOSED' });
-    await assert.rejects(async () => createArchiveSnapshot(db, list.id, actors.owner, {
-      sourceUserId: 'owner', sourceKind: 'personal', sourceSessionId: 'personal-active',
-    }), { code: 'ARCHIVE_SESSION_NOT_CLOSED' });
+    }), { code: 'ARCHIVE_SESSION_UNAVAILABLE' });
     await assert.rejects(async () => createArchiveSnapshot(db, list.id, actors.member, {
       sourceUserId: 'owner', sourceKind: 'personal', sourceSessionId: 'personal-closed',
     }), { code: 'ARCHIVE_LIST_FORBIDDEN' });
+  } finally { db.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('archive snapshot batches add several sessions atomically', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'openlogtool-public-archives-batch-'));
+  const db = openDatabase(join(directory, 'test.db'));
+  try {
+    const actors = archiveFixture(db);
+    const list = createArchiveList(db, actors.owner, 'Batch archive');
+    assert.throws(() => createArchiveSnapshots(db, list.id, actors.owner, [
+      { sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'active' },
+      { sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'deleted' },
+    ]), { code: 'ARCHIVE_SESSION_UNAVAILABLE' });
+    assert.equal(db.prepare('SELECT COUNT(*) FROM public_archive_list_sessions WHERE list_id = ?').pluck().get(list.id), 0);
+
+    const snapshots = createArchiveSnapshots(db, list.id, actors.owner, [
+      { sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'active' },
+      { sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'closed' },
+    ]);
+    assert.equal(snapshots.length, 2);
+    assert.deepEqual(snapshots.map((item) => item.sourceStatus), ['active', 'closed']);
+    assert.equal(db.prepare('SELECT COUNT(*) FROM public_archive_list_sessions WHERE list_id = ?').pluck().get(list.id), 2);
   } finally { db.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -433,6 +459,8 @@ test('public archive row mappers omit source account and audit fields', () => {
     list_id: 'list-1',
     title: 'Closed Net',
     closed_at: '2026-08-18T00:00:00.000Z',
+    source_status: 'closed',
+    snapshot_at: '2026-08-18T00:00:00.000Z',
     display_order: 0,
     log_count: 1,
   });
@@ -458,6 +486,8 @@ test('public archive row mappers omit source account and audit fields', () => {
     id: 'archive-session-1',
     title: 'Closed Net',
     closedAt: '2026-08-18T00:00:00.000Z',
+    sourceStatus: 'closed',
+    snapshotAt: '2026-08-18T00:00:00.000Z',
     displayOrder: 0,
     logCount: 1,
   });
@@ -569,6 +599,34 @@ describe('public archive list HTTP APIs', { concurrency: false }, () => {
     assert.equal((await request('POST', `/api/v1/public-archive-lists/${list.id}/publish`, owner)).status, 200);
     assert.equal((await request('DELETE', `/api/v1/public-archive-lists/${list.id}`, owner)).status, 204);
     assert.equal((await request('GET', `/api/v1/public/archive-lists/${list.id}/sessions/${archiveSessionId}`)).status, 404);
+  });
+
+  test('lists active sessions and creates public archive snapshots in one batch', async () => {
+    const owner = token('owner', 'user');
+    const created = await request('POST', '/api/v1/public-archive-lists', owner, { title: 'Active snapshots' });
+    const listId = (created.body.data as { id: string }).id;
+    const available = await request('GET', `/api/v1/public-archive-lists/${listId}/available-sessions?page=1&pageSize=25`, owner);
+    assert.equal(available.status, 200, available.text);
+    const availableItems = (available.body.data as { items: Array<{ sessionId: string; status: string }> }).items;
+    assert.ok(availableItems.some((item) => item.sessionId === 'active' && item.status === 'active'));
+
+    const batch = await request('POST', `/api/v1/public-archive-lists/${listId}/sessions/batch`, owner, {
+      sessions: [
+        { sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'active' },
+        { sourceUserId: 'owner', sourceKind: 'collaboration', sourceSessionId: 'closed' },
+      ],
+    });
+    assert.equal(batch.status, 201, batch.text);
+    const items = (batch.body.data as { items: Array<{ id: string; sourceStatus: string; snapshotAt: string }> }).items;
+    assert.deepEqual(items.map((item) => item.sourceStatus), ['active', 'closed']);
+    assert.ok(items.every((item) => Number.isFinite(Date.parse(item.snapshotAt))));
+
+    await request('POST', `/api/v1/public-archive-lists/${listId}/publish`, owner, {});
+    const publicDetail = await request('GET', `/api/v1/public/archive-lists/${listId}/sessions/${items[0].id}`);
+    assert.equal(publicDetail.status, 200, publicDetail.text);
+    const publicSession = (publicDetail.body.data as { session: { sourceStatus: string; snapshotAt: string } }).session;
+    assert.equal(publicSession.sourceStatus, 'active');
+    assert.equal(publicSession.snapshotAt, items[0].snapshotAt);
   });
 
   test('enforces member, owner, and current-admin archive permissions', async () => {

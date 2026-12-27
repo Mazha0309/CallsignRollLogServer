@@ -1,8 +1,8 @@
 # Public Archive Lists API v1
 
-Public archive lists are authenticated management objects made from closed
-personal or collaboration sessions. Publishing exposes copied snapshots through
-tokenless read endpoints. Archive reads are separate from LiveShare
+Public archive lists are authenticated management objects made from active or
+closed personal and collaboration sessions. Publishing exposes copied
+snapshots through tokenless read endpoints. Archive reads are separate from LiveShare
 capabilities and do not use access tokens, cookies, visitor IDs, polling, or
 WebSockets.
 
@@ -41,11 +41,12 @@ Authenticated list DTOs contain `id`, `title`, `ownerUserId`, `ownerUsername`,
 `isPublished`, optional `displayAlias`, `capabilities.canManageContents`,
 `capabilities.canManageAccounts`, and optional `sessions`. Authenticated
 session DTOs contain `id`, `listId`, `sourceUserId`, `sourceKind`,
-`sourceSessionId`, `title`, `closedAt`, zero-based `displayOrder`, `logCount`,
-and `snapshotAt`.
+`sourceSessionId`, `sourceStatus`, `title`, `closedAt`, zero-based
+`displayOrder`, `logCount`, and `snapshotAt`.
 
 The anonymous list DTO contains only `id` and `title`. Its session DTO contains
-only `id`, `title`, `closedAt`, `displayOrder`, and `logCount`. Its log DTO
+only `id`, `title`, `closedAt`, `sourceStatus`, `snapshotAt`, `displayOrder`,
+and `logCount`. Its log DTO
 contains `ordinal`, `time`, `controller`, `callsign`, `rstSent`, `rstRcvd`,
 `qth`, `device`, `power`, `antenna`, `height`, and `remarks`; nullable fields
 are returned as `null`.
@@ -74,6 +75,7 @@ Base path: `/api/v1/public-archive-lists`.
 | `DELETE /:listId/sources/:userId` | `{}` | `204` |
 | `GET /:listId/available-sessions` | Query `page`, `pageSize`, optional `source=personal|collaboration` | `{ data: { items, page, pageSize, total, totalPages } }` |
 | `POST /:listId/sessions` | `{ "sourceUserId": string, "sourceKind": "personal"|"collaboration", "sourceSessionId": string }` | `201`, `{ data: PublicArchiveSession }` |
+| `POST /:listId/sessions/batch` | `{ "sessions": ArchiveSnapshotInput[] }`, 1..100 unique sessions | `201`, `{ data: { items: PublicArchiveSession[] } }` |
 | `PUT /:listId/sessions/:archiveSessionId/refresh` | `{}` | `{ data: PublicArchiveSession }` |
 | `PATCH /:listId/sessions/order` | `{ "archiveSessionIds": string[] }`, exactly all current IDs once | `204` |
 | `DELETE /:listId/sessions/:archiveSessionId` | `{}` | `204` |
@@ -100,14 +102,16 @@ Publishing requires at least one archived session; an empty list returns
 
 Available-session items contain `source`, `sessionId`, `title`, `status`,
 `role`, `ownerUserId`, `ownerUsername`, `logCount`, `createdAt`, `updatedAt`,
-`closedAt`, `deletedAt`, and `snapshotRevision`. Only closed, non-deleted
+`closedAt`, `deletedAt`, and `snapshotRevision`. Active and closed, non-deleted
 sessions are listed. They are sorted by updated time descending, then source
 and session ID.
 
-Snapshots copy the selected closed session and non-deleted logs into archive
-tables. Logs are ordered by source `time`, then `sync_id`, and receive
-one-based immutable archive ordinals. Later source edits or deletion do not
-change an archive. Creating the same source twice returns
+Snapshots copy the selected session and its non-deleted logs into archive
+tables at capture time. Logs are ordered by source `time`, then `sync_id`, and
+receive one-based archive ordinals. Later source edits or deletion do not
+change an archive. Refresh explicitly captures the latest source state. A
+batch is atomic, and any invalid, unauthorized, duplicate, or already-added
+session rejects the complete request. Creating the same source twice returns
 `409 ARCHIVE_SESSION_ALREADY_ADDED`; only explicit refresh replaces a snapshot.
 Removing a snapshot deletes its copied logs. Reordering requires the complete
 current ID set and writes contiguous zero-based order.
@@ -164,5 +168,5 @@ Relevant errors include `401 AUTH_REQUIRED`, `403 ARCHIVE_LIST_FORBIDDEN`,
 `403 ARCHIVE_SOURCE_NOT_AUTHORIZED`, `404 NOT_FOUND`, `404 USER_NOT_FOUND`,
 `409 ARCHIVE_SESSION_ALREADY_ADDED`, `409 ARCHIVE_ALIAS_TAKEN`, `409
 ARCHIVE_LIST_OWNERSHIP_REQUIRED`, and `422 ARCHIVE_ALIAS_INVALID`, `422
-ARCHIVE_LIST_EMPTY`, `422 ARCHIVE_SESSION_NOT_CLOSED`, or `422
+ARCHIVE_LIST_EMPTY`, `422 ARCHIVE_SESSION_UNAVAILABLE`, or `422
 VALIDATION_FAILED`.

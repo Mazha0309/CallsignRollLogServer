@@ -324,7 +324,7 @@ curl -X POST http://127.0.0.1:3000/api/v1/auth/bootstrap \
 | POST | `/api/v1/public-archive-lists/:listId/publish|unpublish` | 发布或取消发布归档列表 |
 | GET/PUT/DELETE | `/api/v1/public-archive-lists/:listId/members|sources...` | 管理归档成员与来源账户（所有者/管理员），支持按用户名精确添加 |
 | GET | `/api/v1/public-archive-lists/:listId/candidate-accounts?kind=` | 可添加账户候选列表（所有者仅见共享协作会话账户，管理员见全部） |
-| GET/POST/PATCH/PUT/DELETE | `/api/v1/public-archive-lists/:listId/available-sessions|sessions...` | 读取可用已关闭会话、创建/刷新/排序/删除快照 |
+| GET/POST/PATCH/PUT/DELETE | `/api/v1/public-archive-lists/:listId/available-sessions|sessions...` | 读取可用会话，批量创建/刷新/排序/删除静态快照 |
 | PUT/DELETE | `/api/v1/admin/public-archive-lists/:listId/alias` | 管理员设置、替换或删除根路径别名 |
 | GET | `/api/v1/public/archive-lists/:listId...` | 无 token 的公开归档列表及会话快照读取 |
 | GET | `/api/v1/public/archive-aliases/:alias...` | 无 token 的公开归档别名读取 |
@@ -440,11 +440,12 @@ Access token 默认 15 分钟有效，refresh token 默认 30 天有效并在刷
 - 规范用户名的 Unicode 不区分大小写身份，并增加账户登录有效期策略（迁移 v21、v22）；
 - 创建隐私安全的公开分享打开聚合与短期 HMAC 去重明细（迁移 v23）；
 - 为公开分享访问明细记录最近可信请求 IP，并把页面会话关联到公开 WebSocket ticket（迁移 v24）；
-- 创建公开归档列表及其成员、授权来源、不可变的已关闭 Session 快照/日志和根别名映射（迁移 v25）；
+- 创建公开归档列表及其成员、授权来源、不可变 Session 快照/日志和根别名映射（迁移 v25）；
 - 为 `public_archive_aliases` 增加并回填 `display_alias`，保留管理员选择的显示大小写，同时保持规范别名不区分大小写（迁移 v26）；
 - 创建按账户持久化的客户端兼容 Excel 导出样式设置（迁移 v27）；
 - 创建短期 Excel AI 校对预览、加密只写 LLM 凭据，并扩展 WebUI 可保存的 LLM 运行配置（迁移 v28）；
 - 将邀请码 HMAC 密钥指纹绑定到服务器数据库，阻止静默错换密钥；
+- 允许公开归档保存进行中或已结束会话，记录来源状态与快照时间（迁移 v38）；
 - 启用 WAL、外键和 5 秒 busy timeout。
 
 迁移 v9 会在启用账户管理写接口前校验历史 `users.role`：只接受 `admin`/`user`，且非空用户库必须至少保留一名管理员。发现损坏数据时服务器会拒绝启动，不会静默选择或提升任意账户；修复前应先备份数据库并明确核对管理员身份。

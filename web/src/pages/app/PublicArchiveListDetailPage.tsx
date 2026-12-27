@@ -1,7 +1,7 @@
 import { CopyOutlined, LinkOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Card, Input, List, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { Link, useParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ApiError, archiveApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
 import { ResponsiveTable } from '../../components/ResponsiveTable';
@@ -16,6 +16,10 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? `${error.message} (${error.code})` : error instanceof Error ? error.message : fallback;
 }
 
+function archiveSourceSessionKey(session: Pick<AvailableArchiveSourceSession, 'source' | 'ownerUserId' | 'sessionId'>) {
+  return JSON.stringify([session.source, session.ownerUserId, session.sessionId]);
+}
+
 export default function PublicArchiveListDetailPage() {
   const { listId = '' } = useParams();
   const { t, locale } = useI18n();
@@ -24,7 +28,8 @@ export default function PublicArchiveListDetailPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [source, setSource] = useState<'personal' | 'collaboration'>();
   const [availablePage, setAvailablePage] = useState(1);
-  const [selectedSession, setSelectedSession] = useState<AvailableArchiveSourceSession | null>(null);
+  const [selectedSessions, setSelectedSessions] = useState<Map<string, AvailableArchiveSourceSession>>(() => new Map());
+  const [addingSessions, setAddingSessions] = useState(false);
   const [candidateKind, setCandidateKind] = useState<'members' | 'sources'>('members');
   const [candidateQuery, setCandidateQuery] = useState('');
   const [candidateId, setCandidateId] = useState<{ members?: string; sources?: string }>({});
@@ -36,7 +41,6 @@ export default function PublicArchiveListDetailPage() {
   const members = useAsync(() => canManageAccounts ? archiveApi.members(listId) : Promise.resolve([]), [listId, canManageAccounts]);
   const sources = useAsync(() => canManageAccounts ? archiveApi.sources(listId) : Promise.resolve([]), [listId, canManageAccounts]);
   const candidates = useAsync(() => canManageAccounts ? archiveApi.candidateAccounts(listId, { kind: candidateKind, page: 1, pageSize: 25, q: candidateQuery }) : Promise.resolve({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 0 }), [listId, canManageAccounts, candidateKind, candidateQuery]);
-  useEffect(() => setSelectedSession(null), [pickerOpen, source, availablePage, available.data]);
   const reload = () => detail.reload();
   const mutate = async (action: () => Promise<unknown>) => { try { await action(); reload(); members.reload(); sources.reload(); } catch (error) { messageApi.error(errorMessage(error, t('error.default'))); } };
   const copy = async (path: string) => { try { await window.navigator.clipboard.writeText(`${window.location.origin}${path}`); messageApi.success(t('common.copied')); } catch { messageApi.error(t('error.default')); } };
@@ -52,6 +56,26 @@ export default function PublicArchiveListDetailPage() {
         : errorMessage(error, t('error.default')));
     } finally {
       setPublishing(false);
+    }
+  };
+  const addSelectedSessions = async () => {
+    const sessions = [...selectedSessions.values()];
+    if (!sessions.length) return;
+    setAddingSessions(true);
+    try {
+      await archiveApi.addSessions(listId, sessions.map((session) => ({
+        sourceUserId: session.ownerUserId,
+        sourceKind: session.source,
+        sourceSessionId: session.sessionId,
+      })));
+      setSelectedSessions(new Map());
+      setPickerOpen(false);
+      reload();
+      messageApi.success(t('archives.addedSessions', { count: sessions.length }));
+    } catch (error) {
+      messageApi.error(errorMessage(error, t('error.default')));
+    } finally {
+      setAddingSessions(false);
     }
   };
 
@@ -114,7 +138,7 @@ export default function PublicArchiveListDetailPage() {
               <Typography.Text strong>{t('archives.snapshotCount', { count: list.sessions?.length ?? 0 })}</Typography.Text>
             </div>
           </Card>
-          <Card className="surface" title={t('archives.publicContent')} extra={canManageContents ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setPickerOpen(true)}>{t('archives.addClosedSession')}</Button> : undefined}>
+          <Card className="surface" title={t('archives.publicContent')} extra={canManageContents ? <Button type="primary" icon={<PlusOutlined />} onClick={() => { setSelectedSessions(new Map()); setPickerOpen(true); }}>{t('archives.addSessions')}</Button> : undefined}>
             {list.sessions?.length ? (
               mobile ? (
                 <List
@@ -124,7 +148,8 @@ export default function PublicArchiveListDetailPage() {
                     <Card className="session-mobile-card" size="small">
                       <Space orientation="vertical" size={8} style={{ width: '100%' }}>
                         <Typography.Text strong>{row.title}</Typography.Text>
-                        <Typography.Text type="secondary">{t('sessions.logCount', { count: row.logCount })} · {new Date(row.closedAt).toLocaleString(locale)}</Typography.Text>
+                        <Typography.Text type="secondary">{t('sessions.logCount', { count: row.logCount })} · {new Date(row.snapshotAt).toLocaleString(locale)}</Typography.Text>
+                        <Tag color={row.sourceStatus === 'active' ? 'blue' : 'default'}>{row.sourceStatus === 'active' ? t('archives.activeAtSnapshot') : t('archives.closedAtSnapshot')}</Tag>
                         {canManageContents && snapshotActions(row)}
                       </Space>
                     </Card>
@@ -134,7 +159,8 @@ export default function PublicArchiveListDetailPage() {
                 <Table<PublicArchiveSession> rowKey="id" dataSource={list.sessions} pagination={false} locale={{ emptyText: t('archives.snapshotUnavailable') }} columns={[
                   { title: t('sessions.session'), dataIndex: 'title' },
                   { title: t('sessions.logs'), dataIndex: 'logCount', width: 100 },
-                  { title: t('sessions.updatedAt'), dataIndex: 'closedAt', width: 190, render: (value) => new Date(value).toLocaleString(locale) },
+                  { title: t('archives.snapshotTime'), dataIndex: 'snapshotAt', width: 190, render: (value) => new Date(value).toLocaleString(locale) },
+                  { title: t('archives.sourceStatus'), dataIndex: 'sourceStatus', width: 150, render: (value: PublicArchiveSession['sourceStatus']) => <Tag color={value === 'active' ? 'blue' : 'default'}>{value === 'active' ? t('archives.activeAtSnapshot') : t('archives.closedAtSnapshot')}</Tag> },
                   { title: t('common.actions'), render: (_: unknown, row) => canManageContents && snapshotActions(row) },
                 ]} />
               )
@@ -152,11 +178,12 @@ export default function PublicArchiveListDetailPage() {
         </Space>;
       })()}
     </AsyncContent>
-    <Modal width="min(680px, calc(100vw - 24px))" open={pickerOpen} title={t('archives.addClosedSession')} onCancel={() => setPickerOpen(false)} onOk={() => { const session = selectedSession; if (session && available.data?.items.some((item) => item.source === session.source && item.sessionId === session.sessionId)) void mutate(async () => { await archiveApi.addSession(listId, { sourceUserId: session.ownerUserId, sourceKind: session.source, sourceSessionId: session.sessionId }); setPickerOpen(false); }); }} okButtonProps={{ disabled: !selectedSession }} okText={t('archives.add')}>
+    <Modal width="min(860px, calc(100vw - 24px))" open={pickerOpen} title={t('archives.addSessions')} onCancel={() => { setPickerOpen(false); setSelectedSessions(new Map()); }} onOk={() => void addSelectedSessions()} confirmLoading={addingSessions} okButtonProps={{ disabled: !selectedSessions.size }} okText={t('archives.addSelected', { count: selectedSessions.size })}>
       <Typography.Paragraph type="secondary">{t('archives.pickerHint')}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{t('archives.selectedCount', { count: selectedSessions.size })}</Typography.Paragraph>
       <Select allowClear value={source} onChange={(value) => { setSource(value); setAvailablePage(1); }} options={[{ value: 'collaboration', label: t('sessionSource.collaboration') }, { value: 'personal', label: t('sessionSource.personal') }]} style={{ width: 'min(180px, 100%)', marginBottom: 16 }} />
       <AsyncContent loading={available.loading} error={available.error} empty={!available.loading && !available.data?.items.length} onRetry={available.reload}>
-        <Table<AvailableArchiveSourceSession> rowKey={(row) => `${row.source}:${row.sessionId}`} rowSelection={{ type: 'radio', selectedRowKeys: selectedSession ? [`${selectedSession.source}:${selectedSession.sessionId}`] : [], onChange: (_, rows) => setSelectedSession(rows[0] ?? null) }} dataSource={available.data?.items} pagination={{ current: availablePage, pageSize: 25, total: available.data?.total, onChange: (next) => setAvailablePage(next) }} scroll={{ x: 420 }} columns={[{ title: t('sessions.session'), dataIndex: 'title' }, { title: t('sessions.logs'), dataIndex: 'logCount', width: 100 }, { title: t('archives.owner'), dataIndex: 'ownerUsername' }]} />
+        <Table<AvailableArchiveSourceSession> rowKey={archiveSourceSessionKey} rowSelection={{ selectedRowKeys: [...selectedSessions.keys()], getCheckboxProps: (row) => { const key = archiveSourceSessionKey(row); const alreadyAdded = detail.data?.sessions?.some((session) => session.sourceUserId === row.ownerUserId && session.sourceKind === row.source && session.sourceSessionId === row.sessionId); return { disabled: alreadyAdded || (!selectedSessions.has(key) && selectedSessions.size >= 100) }; }, onChange: (_, rows) => { const currentItems = available.data?.items ?? []; const currentKeys = new Set(currentItems.map(archiveSourceSessionKey)); setSelectedSessions((current) => { const next = new Map(current); for (const key of currentKeys) next.delete(key); for (const row of rows) { const key = archiveSourceSessionKey(row); if (currentKeys.has(key)) next.set(key, row); } return next; }); } }} dataSource={available.data?.items} pagination={{ current: availablePage, pageSize: 25, total: available.data?.total, onChange: (next) => setAvailablePage(next) }} scroll={{ x: 620 }} columns={[{ title: t('sessions.session'), dataIndex: 'title' }, { title: t('archives.sourceStatus'), dataIndex: 'status', width: 140, render: (value: AvailableArchiveSourceSession['status']) => <Tag color={value === 'active' ? 'blue' : 'default'}>{value === 'active' ? t('archives.activeSession') : t('archives.closedSession')}</Tag> }, { title: t('sessions.logs'), dataIndex: 'logCount', width: 100 }, { title: t('archives.owner'), dataIndex: 'ownerUsername' }]} />
       </AsyncContent>
     </Modal>
   </>;

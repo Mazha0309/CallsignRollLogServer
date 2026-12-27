@@ -869,6 +869,8 @@ export const archiveApi = {
     unwrapArchive(api.get<{ data: Page<PublicArchiveCandidateAccount> }>(`/public-archive-lists/${encodeURIComponent(listId)}/candidate-accounts`, { params })),
   availableSessions: (listId: string, params: { page: number; pageSize: number; source?: 'personal' | 'collaboration' }) =>
     unwrapArchive(api.get<{ data: Page<AvailableArchiveSourceSession> }>(`/public-archive-lists/${encodeURIComponent(listId)}/available-sessions`, { params })),
+  addSessions: (listId: string, sessions: Array<{ sourceUserId: string; sourceKind: 'personal' | 'collaboration'; sourceSessionId: string }>) =>
+    unwrapArchive(api.post<{ data: { items: PublicArchiveSession[] } }>(`/public-archive-lists/${encodeURIComponent(listId)}/sessions/batch`, { sessions })),
   addSession: (listId: string, input: { sourceUserId: string; sourceKind: 'personal' | 'collaboration'; sourceSessionId: string }) =>
     unwrapArchive(api.post<{ data: PublicArchiveSession }>(`/public-archive-lists/${encodeURIComponent(listId)}/sessions`, input)),
   refreshSession: (listId: string, archiveSessionId: string) => unwrapArchive(api.put<{ data: PublicArchiveSession }>(`/public-archive-lists/${encodeURIComponent(listId)}/sessions/${encodeURIComponent(archiveSessionId)}/refresh`, {})),

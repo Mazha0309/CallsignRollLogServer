@@ -14,7 +14,7 @@ import { translate } from '../src/i18n.ts';
 const list = {
   id: 'list-1',
   title: 'Club archive',
-  sessions: [{ id: 'archive-1', title: 'June net', closedAt: '2026-06-01T12:00:00.000Z', displayOrder: 0, logCount: 2 }],
+  sessions: [{ id: 'archive-1', title: 'June net', closedAt: '2026-06-01T12:00:00.000Z', sourceStatus: 'closed', snapshotAt: '2026-06-01T12:00:00.000Z', displayOrder: 0, logCount: 2 }],
 };
 
 test('parses internal list directory and detail routes without treating LiveShare IDs as archives', () => {

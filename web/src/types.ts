@@ -359,6 +359,7 @@ export interface PublicArchiveSession {
   sourceUserId: string;
   sourceKind: 'personal' | 'collaboration';
   sourceSessionId: string;
+  sourceStatus: 'active' | 'closed';
   title: string;
   closedAt: string;
   displayOrder: number;
@@ -366,9 +367,9 @@ export interface PublicArchiveSession {
   snapshotAt: string;
 }
 
-export interface AvailableArchiveSourceSession extends Omit<AccountSessionSummary, 'status' | 'source'> {
+export interface AvailableArchiveSourceSession extends Omit<AccountSessionSummary, 'source'> {
   source: 'personal' | 'collaboration';
-  status: 'closed';
+  status: 'active' | 'closed';
 }
 
 export interface PublicArchiveListUser {

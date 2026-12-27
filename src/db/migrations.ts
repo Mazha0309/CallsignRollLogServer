@@ -2492,6 +2492,19 @@ const migrations: readonly Migration[] = [
       addColumnIfMissing(db, 'server_settings', 'filing_footer_json', 'TEXT');
     },
   },
+  {
+    version: 38,
+    name: 'public_archive_active_snapshots',
+    checksum: checksum('38', 'public_archive_active_snapshots', 'source-status-and-capture-time:v1'),
+    up(db) {
+      addColumnIfMissing(
+        db,
+        'public_archive_list_sessions',
+        'source_status',
+        "TEXT NOT NULL DEFAULT 'closed' CHECK (source_status IN ('active', 'closed'))",
+      );
+    },
+  },
 ];
 
 function validateMigrationDefinitions(): void {

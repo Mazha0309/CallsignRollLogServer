@@ -13,7 +13,7 @@ const { archiveApi, ApiError } = vi.hoisted(() => {
   }
   return {
     archiveApi: {
-      detail: vi.fn(), availableSessions: vi.fn(), addSession: vi.fn(), refreshSession: vi.fn(),
+      detail: vi.fn(), availableSessions: vi.fn(), addSession: vi.fn(), addSessions: vi.fn(), refreshSession: vi.fn(),
       removeSession: vi.fn(), reorderSessions: vi.fn(), members: vi.fn(), sources: vi.fn(),
       addMember: vi.fn(), addSource: vi.fn(), removeMember: vi.fn(), removeSource: vi.fn(),
       candidateAccounts: vi.fn(), addMemberByUsername: vi.fn(), addSourceByUsername: vi.fn(),
@@ -25,7 +25,7 @@ const { archiveApi, ApiError } = vi.hoisted(() => {
 vi.mock('../../api', () => ({ archiveApi, ApiError }));
 
 function snapshot(id: string, title: string, displayOrder: number) {
-  return { id, listId: 'list-1', sourceUserId: 'owner-1', sourceKind: 'collaboration' as const, sourceSessionId: `source-${id}`, title, closedAt: '2026-08-18T10:00:00Z', displayOrder, logCount: 3, snapshotAt: '2026-08-18T10:00:00Z' };
+  return { id, listId: 'list-1', sourceUserId: 'owner-1', sourceKind: 'collaboration' as const, sourceSessionId: `source-${id}`, sourceStatus: 'closed' as const, title, closedAt: '2026-08-18T10:00:00Z', displayOrder, logCount: 3, snapshotAt: '2026-08-18T10:00:00Z' };
 }
 
 function detailPayload(overrides: Record<string, unknown> = {}) {
@@ -95,7 +95,7 @@ describe('PublicArchiveListDetailPage', () => {
     expect(screen.queryByText('Source accounts')).toBeNull();
     expect(archiveApi.members).not.toHaveBeenCalled();
     expect(archiveApi.sources).not.toHaveBeenCalled();
-    expect(await screen.findByRole('button', { name: /add closed session/i })).not.toBeNull();
+    expect(await screen.findByRole('button', { name: /add sessions/i })).not.toBeNull();
   });
 
   it('lists member and source usernames when account management is allowed', async () => {
@@ -169,53 +169,62 @@ describe('PublicArchiveListDetailPage', () => {
     await screen.findByText('An active target user is required (USER_NOT_FOUND)');
   });
 
-  it('adds a closed session from the paginated picker filtered by source', async () => {
+  it('adds active and closed sessions selected across pages in a single batch', async () => {
     archiveApi.detail.mockResolvedValue(detailPayload({ sessions: [] }));
-    archiveApi.availableSessions.mockResolvedValue({ items: [{ source: 'collaboration', sessionId: 'session-1', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', title: 'Closed Net', status: 'closed', role: 'owner', logCount: 2, createdAt: '2026-08-18T10:00:00Z', updatedAt: '2026-08-18T11:00:00Z', closedAt: '2026-08-18T11:00:00Z', deletedAt: null, snapshotRevision: null }], page: 1, pageSize: 25, total: 51, totalPages: 3 });
-    archiveApi.addSession.mockResolvedValue({});
+    archiveApi.availableSessions.mockImplementation((_listId: string, { page }: { page: number }) => Promise.resolve({
+      items: [page === 1
+        ? { source: 'collaboration' as const, sessionId: 'active-1', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', title: 'Active Net', status: 'active' as const, role: 'owner' as const, logCount: 2, createdAt: '2026-08-18T10:00:00Z', updatedAt: '2026-08-18T11:00:00Z', closedAt: null, deletedAt: null, snapshotRevision: null }
+        : { source: 'personal' as const, sessionId: 'closed-2', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', title: 'Closed Net', status: 'closed' as const, role: null, logCount: 3, createdAt: '2026-08-18T10:00:00Z', updatedAt: '2026-08-18T11:00:00Z', closedAt: '2026-08-18T11:00:00Z', deletedAt: null, snapshotRevision: null }],
+      page, pageSize: 25, total: 26, totalPages: 2,
+    }));
+    archiveApi.addSessions.mockResolvedValue({ items: [] });
 
     renderPage();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /add closed session/i }));
-    const picker = screen.getByRole('dialog');
-    await user.click(within(picker).getAllByRole('combobox')[0]);
-    await user.click(await screen.findByTitle('Collaboration'));
-    await waitFor(() => expect(archiveApi.availableSessions).toHaveBeenLastCalledWith('list-1', { page: 1, pageSize: 25, source: 'collaboration' }));
+    await user.click(await screen.findByRole('button', { name: /add sessions/i }));
+    let picker = screen.getByRole('dialog');
+    const activeRow = (await screen.findByText('Active Net')).closest('tr')!;
+    await user.click(within(activeRow).getByRole('checkbox'));
     await user.click(within(picker).getByRole('listitem', { name: '2' }));
-    await waitFor(() => expect(archiveApi.availableSessions).toHaveBeenLastCalledWith('list-1', { page: 2, pageSize: 25, source: 'collaboration' }));
-    await user.click(within(screen.getByRole('dialog')).getByText('Closed Net').closest('tr')!.querySelector('input[type="radio"]')!);
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^add$/i }));
+    await screen.findByText('Closed Net');
+    picker = screen.getByRole('dialog');
+    const closedRow = screen.getByText('Closed Net').closest('tr')!;
+    await user.click(within(closedRow).getByRole('checkbox'));
+    await user.click(within(picker).getByRole('button', { name: /add 2 selected/i }));
 
-    await waitFor(() => expect(archiveApi.addSession).toHaveBeenCalledWith('list-1', { sourceUserId: 'owner-1', sourceKind: 'collaboration', sourceSessionId: 'session-1' }));
+    await waitFor(() => expect(archiveApi.addSessions).toHaveBeenCalledWith('list-1', [
+      { sourceUserId: 'owner-1', sourceKind: 'collaboration', sourceSessionId: 'active-1' },
+      { sourceUserId: 'owner-1', sourceKind: 'personal', sourceSessionId: 'closed-2' },
+    ]));
     await waitFor(() => expect(archiveApi.detail).toHaveBeenCalledTimes(2));
   });
 
-  it('clears a selected session when the source filter changes and when the picker reopens', async () => {
+  it('preserves selections across source filters and clears them after closing the picker', async () => {
     archiveApi.detail.mockResolvedValue(detailPayload({ sessions: [] }));
     archiveApi.availableSessions.mockImplementation((_listId: string, { source }: { source?: string }) => Promise.resolve({
-      items: source === 'collaboration' ? [{ source: 'collaboration', sessionId: 'collab-1', ownerUserId: 'owner-2', ownerUsername: 'COLLAB', title: 'Collab Net', status: 'closed', role: 'owner', logCount: 2, createdAt: '2026-08-18T10:00:00Z', updatedAt: '2026-08-18T11:00:00Z', closedAt: '2026-08-18T11:00:00Z', deletedAt: null, snapshotRevision: null }] : [{ source: 'personal', sessionId: 'personal-1', ownerUserId: 'owner-1', ownerUsername: 'PERSONAL', title: 'Personal Net', status: 'closed', role: 'owner', logCount: 2, createdAt: '2026-08-18T10:00:00Z', updatedAt: '2026-08-18T11:00:00Z', closedAt: '2026-08-18T11:00:00Z', deletedAt: null, snapshotRevision: null }],
+      items: source === 'collaboration' ? [{ source: 'collaboration', sessionId: 'collab-1', ownerUserId: 'owner-2', ownerUsername: 'COLLAB', title: 'Collab Net', status: 'closed', role: 'owner', logCount: 2, createdAt: '2026-08-18T10:00:00Z', updatedAt: '2026-08-18T11:00:00Z', closedAt: '2026-08-18T11:00:00Z', deletedAt: null, snapshotRevision: null }] : [{ source: 'personal', sessionId: 'personal-1', ownerUserId: 'owner-1', ownerUsername: 'PERSONAL', title: 'Personal Net', status: 'active', role: null, logCount: 2, createdAt: '2026-08-18T10:00:00Z', updatedAt: '2026-08-18T11:00:00Z', closedAt: null, deletedAt: null, snapshotRevision: null }],
       page: 1, pageSize: 25, total: 1, totalPages: 1,
     }));
-    archiveApi.addSession.mockResolvedValue({});
+    archiveApi.addSessions.mockResolvedValue({ items: [] });
 
     renderPage();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /add closed session/i }));
+    await user.click(await screen.findByRole('button', { name: /add sessions/i }));
     let picker = screen.getByRole('dialog');
     await user.click(within(picker).getAllByRole('combobox')[0]);
     await user.click(await screen.findByTitle('Personal'));
-    await user.click((await screen.findByText('Personal Net')).closest('tr')!.querySelector('input[type="radio"]')!);
+    await user.click(within((await screen.findByText('Personal Net')).closest('tr')!).getByRole('checkbox'));
     await user.click(within(picker).getAllByRole('combobox')[0]);
     await user.click(await screen.findByTitle('Collaboration'));
     picker = screen.getByRole('dialog');
-    await waitFor(() => expect(within(picker).getByRole('button', { name: /^add$/i }).getAttribute('disabled')).not.toBeNull());
-    await user.click(within(picker).getByRole('button', { name: /^add$/i }));
-    expect(archiveApi.addSession).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: /cancel/i }));
-
-    await user.click(await screen.findByRole('button', { name: /add closed session/i }));
+    expect(within(picker).getByRole('button', { name: /add 1 selected/i }).getAttribute('disabled')).toBeNull();
+    await user.click(within(picker).getByRole('button', { name: /add 1 selected/i }));
+    await waitFor(() => expect(archiveApi.addSessions).toHaveBeenCalledWith('list-1', [
+      { sourceUserId: 'owner-1', sourceKind: 'personal', sourceSessionId: 'personal-1' },
+    ]));
+    await user.click(await screen.findByRole('button', { name: /add sessions/i }));
     picker = screen.getByRole('dialog');
-    expect(within(picker).getByRole('button', { name: /^add$/i }).getAttribute('disabled')).not.toBeNull();
+    expect(within(picker).getByRole('button', { name: /add 0 selected/i }).getAttribute('disabled')).not.toBeNull();
   });
 
   it('reloads authoritative snapshots after refresh, reorder, and removal', async () => {

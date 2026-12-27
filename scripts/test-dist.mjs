@@ -139,6 +139,7 @@ try {
   }
 
   requireColumns(db, 'schema_migrations', ['version', 'name', 'checksum', 'applied_at']);
+  requireColumns(db, 'public_archive_list_sessions', ['source_status', 'snapshot_at']);
   requireColumns(db, 'server_settings', [
     'instance_id',
     'registration_enabled',
@@ -403,7 +404,7 @@ try {
   );
   assert.equal(
     Number(db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get().version),
-    37,
+    38,
     'production dist must include the latest migration',
   );
   assert.deepEqual(
@@ -455,6 +456,11 @@ try {
     db.prepare('SELECT version, name FROM schema_migrations WHERE version = 37').get(),
     { version: 37, name: 'filing_footer' },
     'production dist must include filing footer migration',
+  );
+  assert.deepEqual(
+    db.prepare('SELECT version, name FROM schema_migrations WHERE version = 38').get(),
+    { version: 38, name: 'public_archive_active_snapshots' },
+    'production dist must include the active archive snapshots migration',
   );
   assert.equal(Number(db.pragma('foreign_keys', { simple: true })), 1);
   assert.equal(String(db.pragma('journal_mode', { simple: true })).toLowerCase(), 'wal');
