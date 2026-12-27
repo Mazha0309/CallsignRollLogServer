@@ -396,10 +396,13 @@ describe('account session share HTTP API', () => {
     assert.equal(stolen.body.error.code, 'ACCOUNT_SHARE_NOT_GRANTEE');
   });
 
-  test('server-info advertises accountSessionSharing', async () => {
+  test('server-info no longer advertises legacy account sharing', async () => {
     const result = await request('/api/v1/server-info');
     assert.equal(result.status, 200);
-    assert.ok(result.body.features.includes('accountSessionSharing'));
+    assert.ok(!result.body.features.includes('accountSessionSharing'));
+    assert.ok(!result.body.features.includes('accountShareDictionary'));
+    assert.ok(!result.body.features.includes('batchSessionSharing'));
+    assert.ok(!result.body.features.includes('personalSharePromotion'));
   });
 
   test('block rejects inbound requests', async () => {

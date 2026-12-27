@@ -157,6 +157,30 @@ test('an independent viewer membership does not mask an explicit editable share'
   assert.equal(db.prepare("SELECT role FROM session_members WHERE id='viewer'").pluck().get(),'viewer');
   assert.throws(()=>write(g.id,'collaboration','c1',{operation:'delete',syncId:'shared-editor',baseVersion:1}),fails('SHARE_PERMISSION_DENIED'));
 });
+test('personal share restore brings back a deleted record', () => {
+  const g=grant({canEditLogs:true,canDeleteLogs:true,scopeMode:'selected',selectedSessions:[{source:'personal',sessionId:'p1'}]});
+  write(g.id,'personal','p1',{operation:'create',syncId:'r1',expectedRevision:1,value});
+  write(g.id,'personal','p1',{operation:'delete',syncId:'r1',expectedRevision:2});
+  assert.equal(listSharedSessionLogs(db,'reader','personal','p1',{grantId:g.id}).total,0);
+  write(g.id,'personal','p1',{operation:'restore',syncId:'r1',expectedRevision:3,confirm:true});
+  const page=listSharedSessionLogs(db,'reader','personal','p1',{grantId:g.id});
+  assert.equal(page.total,1);
+  assert.equal(page.items[0].callsign,'BG5AAA');
+  assert.equal(db.prepare("SELECT revision FROM personal_cloud_snapshots WHERE user_id='owner'").pluck().get(),4);
+  assert.equal(db.prepare("SELECT COUNT(*) FROM account_share_audit_events WHERE actor_user_id='reader' AND action='account_share.log_restored'").pluck().get(),1);
+  assert.throws(()=>write(g.id,'personal','p1',{operation:'restore',syncId:'r1',expectedRevision:4,confirm:true}),fails('VERSION_CONFLICT'));
+});
+test('collaboration share restore restores a deleted record at the current version', () => {
+  const g=grant({canEditLogs:true,canDeleteLogs:true});
+  write(g.id,'collaboration','c1',{operation:'create',syncId:'r1',baseVersion:0,value});
+  write(g.id,'collaboration','c1',{operation:'delete',syncId:'r1',baseVersion:1});
+  write(g.id,'collaboration','c1',{operation:'restore',syncId:'r1',baseVersion:2,confirm:true});
+  const row=db.prepare("SELECT version,deleted_at,callsign FROM logs WHERE sync_id='r1'").get() as {version:number;deleted_at:string|null;callsign:string};
+  assert.equal(row.deleted_at,null);
+  assert.equal(row.version,3);
+  assert.equal(row.callsign,'BG5AAA');
+  assert.throws(()=>write(g.id,'collaboration','c1',{operation:'restore',syncId:'r1',baseVersion:3,confirm:true}),fails('VERSION_CONFLICT'));
+});
 test('HTTP validates batch payloads and mutation permissions', async () => {
   const secret='batch-sharing-tests-secret-long-enough';
   const server:Server=createServer(createApp({db,config:{jwtSecret:secret,jwtIssuer:'batch',environment:'test',rateLimitEnabled:false}}));

@@ -7,9 +7,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/testSetup.ts',
-    // Ant Design interaction tests are CPU-heavy in jsdom. Bound concurrency
-    // and allow slower CI runners to complete them without timing out midway
-    // through an interaction and leaking unfinished work into the next test.
+    // Ant Design interaction tests are CPU-heavy in jsdom. Keep the local
+    // timeout generous so a loaded machine does not fail a slow interaction,
+    // and bound concurrency on CI runners.
+    testTimeout: 10_000,
     ...(process.env.CI ? { maxWorkers: 2, testTimeout: 15_000 } : {}),
   },
 });

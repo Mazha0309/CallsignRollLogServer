@@ -7,11 +7,13 @@ interface Props {
   loading: boolean;
   error: unknown;
   empty?: boolean;
+  emptyDescription?: React.ReactNode;
+  emptyAction?: React.ReactNode;
   onRetry: () => void;
   children: React.ReactNode;
 }
 
-export function AsyncContent({ loading, error, empty, onRetry, children }: Props) {
+export function AsyncContent({ loading, error, empty, emptyDescription, emptyAction, onRetry, children }: Props) {
   const { t } = useI18n();
   if (loading) return <div className="empty-state"><Skeleton active paragraph={{ rows: 5 }} /></div>;
   if (error) {
@@ -28,6 +30,6 @@ export function AsyncContent({ loading, error, empty, onRetry, children }: Props
       />
     );
   }
-  if (empty) return <div className="empty-state"><Empty description={t('common.empty')} /></div>;
+  if (empty) return <div className="empty-state"><Empty description={emptyDescription ?? t('common.empty')}>{emptyAction}</Empty></div>;
   return children;
 }

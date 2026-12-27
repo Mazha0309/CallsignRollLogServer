@@ -1,11 +1,12 @@
-import { CopyOutlined, DeleteOutlined, EditOutlined, LinkOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Form, Input, Modal, Popconfirm, Space, Table, Tag, message } from 'antd';
-import { Link } from 'react-router-dom';
+import { ArrowRightOutlined, CopyOutlined, DeleteOutlined, EditOutlined, LinkOutlined, MoreOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Button, Card, Dropdown, Form, Input, Modal, Pagination, Space, Tag, Typography, message, type MenuProps } from 'antd';
+import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { ApiError, archiveApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
+import { useMobileLayout } from '../../hooks/useMobileLayout';
 import type { PublicArchiveList } from '../../types';
 import { useI18n } from '../../useI18n';
 import { archiveAliasPublicUrl, archiveListPublicUrl } from '../../utils/publicArchiveUrls';
@@ -14,13 +15,16 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? `${error.message} (${error.code})` : error instanceof Error ? error.message : fallback;
 }
 
-export default function PublicArchiveListsPage() {
+export default function PublicArchiveListsPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useI18n();
+  const mobile = useMobileLayout();
+  const navigate = useNavigate();
   const [messageApi, contextHolder] = message.useMessage();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const pageSize = 25;
   const [editor, setEditor] = useState<PublicArchiveList | 'new' | null>(null);
-  const [publishError, setPublishError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PublicArchiveList | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [form] = Form.useForm<{ title: string }>();
   const lists = useAsync(() => archiveApi.list({ page, pageSize }), [page, pageSize]);
 
@@ -45,37 +49,72 @@ export default function PublicArchiveListsPage() {
       lists.reload();
     } catch (error) { messageApi.error(errorMessage(error, t('error.default'))); }
   };
-  const remove = async (listId: string) => {
-    try { await archiveApi.remove(listId); lists.reload(); } catch (error) { messageApi.error(errorMessage(error, t('error.default'))); }
-  };
-  const togglePublished = async (row: PublicArchiveList) => {
-    setPublishError(null);
+  const remove = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      if (row.isPublished) await archiveApi.unpublish(row.id);
-      else await archiveApi.publish(row.id);
+      await archiveApi.remove(deleteTarget.id);
+      setDeleteTarget(null);
       lists.reload();
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'ARCHIVE_LIST_EMPTY') setPublishError(t('archives.emptyPublishError'));
-      else messageApi.error(errorMessage(error, t('error.default')));
+      messageApi.error(errorMessage(error, t('error.default')));
+    } finally {
+      setDeleting(false);
     }
   };
+  const publicUrl = (row: PublicArchiveList) =>
+    row.displayAlias ? archiveAliasPublicUrl(row.displayAlias) : archiveListPublicUrl(row.id);
+  const actionsFor = (row: PublicArchiveList) => {
+    const url = publicUrl(row);
+    const menuItems: MenuProps['items'] = [
+      { key: 'edit', icon: <EditOutlined />, label: t('common.edit') },
+      { key: 'delete', danger: true, icon: <DeleteOutlined />, label: t('common.delete') },
+    ];
+    return <div className="archive-list-card-actions">
+      <Button type="primary" icon={<ArrowRightOutlined />} onClick={() => navigate(`/app/public-archives/${row.id}`)}>{t('archives.manage')}</Button>
+      {row.isPublished && <Button icon={<LinkOutlined />} href={url} target="_blank">{t('archives.openPublicPage')}</Button>}
+      <Dropdown menu={{ items: menuItems, onClick: ({ key }) => {
+        if (key === 'edit') {
+          form.setFieldValue('title', row.title);
+          setEditor(row);
+        } else if (key === 'delete') {
+          setDeleteTarget(row);
+        }
+      } }} trigger={['click']}>
+        <Button aria-label={t('common.actions')} icon={<MoreOutlined />} />
+      </Dropdown>
+    </div>;
+  };
 
-  return <>{contextHolder}<PageHeader title={t('archives.memberTitle')} description={t('archives.memberDescription')} actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>} />
-    {publishError && <Alert type="error" showIcon title={publishError} closable onClose={() => setPublishError(null)} style={{ marginBottom: 16 }} />}
-    <Card className="surface table-card" title={t('archives.lists')} extra={<Button icon={<ReloadOutlined />} onClick={lists.reload}>{t('common.refresh')}</Button>}>
+  return <>{contextHolder}
+    {!embedded && <PageHeader title={t('archives.memberTitle')} description={t('archives.memberDescription')} actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>} />}
+    <Card className="surface table-card" title={t('archives.lists')} extra={<Space wrap>{embedded && <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setEditor('new'); }}>{t('archives.create')}</Button>}<Button icon={<ReloadOutlined />} onClick={lists.reload}>{t('common.refresh')}</Button></Space>}>
       <AsyncContent loading={lists.loading} error={lists.error} empty={!lists.loading && !lists.data?.items.length} onRetry={lists.reload}>
-        <Table<PublicArchiveList> rowKey="id" dataSource={lists.data?.items} scroll={{ x: 950 }} pagination={{ current: page, pageSize, total: lists.data?.total, onChange: (next, size) => { setPage(next); setPageSize(size); } }} columns={[
-          { title: t('common.name'), dataIndex: 'title', render: (title: string, row) => <Link to={`/app/public-archives/${row.id}`}>{title}</Link> },
-          { title: t('archives.owner'), dataIndex: 'ownerUsername' },
-          { title: t('archives.alias'), dataIndex: 'displayAlias', render: (alias: string | undefined, row) => row.isPublished ? (alias ? <Tag>{alias}</Tag> : archiveListPublicUrl(row.id)) : '-' },
-          { title: t('common.status'), dataIndex: 'isPublished', render: (published: boolean) => <Tag color={published ? 'green' : 'default'}>{published ? t('archives.published') : t('archives.unpublished')}</Tag> },
-          { title: t('common.actions'), width: 390, render: (_: unknown, row) => {
-            const publicUrl = row.displayAlias ? archiveAliasPublicUrl(row.displayAlias) : archiveListPublicUrl(row.id);
-            return <Space wrap><Button onClick={() => void togglePublished(row)}>{row.isPublished ? t('archives.unpublish') : t('archives.publish')}</Button>{row.isPublished && <><Button icon={<CopyOutlined />} onClick={() => void copy(publicUrl)}>{t('archives.copyPublicLink')}</Button><Button icon={<LinkOutlined />} href={publicUrl} target="_blank">{t('archives.openPublicPage')}</Button></>}<Button icon={<EditOutlined />} onClick={() => { form.setFieldValue('title', row.title); setEditor(row); }}>{t('common.edit')}</Button><Popconfirm title={t('archives.deleteConfirm')} onConfirm={() => void remove(row.id)}><Button danger icon={<DeleteOutlined />}>{t('common.delete')}</Button></Popconfirm></Space>;
-          } },
-        ]} />
+        <div className={`archive-list-grid${mobile ? ' archive-list-grid-mobile' : ''}`}>
+          {(lists.data?.items ?? []).map((row) => (
+            <Card key={row.id} bordered={false} className="archive-list-card">
+              <div className="archive-list-card-heading">
+                <Link to={`/app/public-archives/${row.id}`}><Typography.Title level={4}>{row.title}</Typography.Title></Link>
+                <Tag color={row.isPublished ? 'green' : 'default'}>{row.isPublished ? t('archives.published') : t('archives.unpublished')}</Tag>
+              </div>
+              <Typography.Text type="secondary">{t('archives.owner')}: {row.ownerUsername}</Typography.Text>
+              {row.isPublished && <div className="archive-list-public-address">
+                <Typography.Text type="secondary">{t('archives.publicAddress')}</Typography.Text>
+                <Typography.Text className="archive-address-value">{`${window.location.origin}${publicUrl(row)}`}</Typography.Text>
+                <Button size="small" icon={<CopyOutlined />} onClick={() => void copy(publicUrl(row))}>{t('archives.copyPublicLink')}</Button>
+              </div>}
+              {actionsFor(row)}
+            </Card>
+          ))}
+        </div>
+        {(lists.data?.total ?? 0) > pageSize && <div className="archive-list-pagination">
+          <Pagination current={page} pageSize={pageSize} total={lists.data?.total ?? 0} showSizeChanger={false} onChange={setPage} />
+        </div>}
       </AsyncContent>
     </Card>
     <Modal open={editor !== null} title={editor === 'new' ? t('archives.create') : t('archives.editTitle')} onCancel={() => setEditor(null)} onOk={() => void save()} okText={editor === 'new' ? t('common.create') : t('common.save')}><Form form={form} layout="vertical"><Form.Item name="title" label={t('archives.title')} rules={[{ required: true }]}><Input autoFocus maxLength={256} /></Form.Item></Form></Modal>
+    <Modal open={deleteTarget !== null} title={t('archives.deleteConfirm')} onCancel={() => setDeleteTarget(null)} onOk={() => void remove()} confirmLoading={deleting} okText={t('common.delete')} okButtonProps={{ danger: true }}>
+      {deleteTarget && <Typography.Text strong>{deleteTarget.title}</Typography.Text>}
+    </Modal>
   </>;
 }

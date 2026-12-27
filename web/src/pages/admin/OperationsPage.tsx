@@ -12,23 +12,23 @@ import {
   Alert,
   Button,
   Card,
+  Collapse,
   Descriptions,
   Form,
-  Input,
   InputNumber,
-  Modal,
   Progress,
   Space,
   Statistic,
-  Table,
   Tag,
   Typography,
   message,
 } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { adminApi } from '../../api';
+import { AdminReauthModal, type AdminReauthInput } from '../../components/AdminReauthModal';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import type {
@@ -121,6 +121,7 @@ function stateColor(state: PublicLiveshareState): string {
 export default function OperationsPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
   const dashboard = useAsync<OperationsSnapshot>(async () => {
     const [metrics, liveShare] = await Promise.all([
       adminApi.metrics(),
@@ -140,12 +141,21 @@ export default function OperationsPage() {
   const [working, setWorking] = useState(false);
   const [messageApi, contextHolder] = message.useMessage();
   const [pruneOpen, setPruneOpen] = useState(false);
-  const [pruneForm] = Form.useForm();
-  const [pruning, setPruning] = useState(false);
 
   useEffect(() => {
     if (!dashboard.loading) dashboardRefreshInFlight.current = false;
   }, [dashboard.loading]);
+
+  useEffect(() => {
+    if (location.hash !== '#retention') return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('admin-retention-section')?.scrollIntoView({
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [location.hash]);
 
   useEffect(() => {
     const refreshWhenVisible = () => {
@@ -165,18 +175,12 @@ export default function OperationsPage() {
       setPreview(await adminApi.retentionPreview(days));
     } finally { setWorking(false); }
   };
-  const pruneRetention = async () => {
-    const { password, reason } = await pruneForm.validateFields();
-    setPruning(true);
-    try {
-      await adminApi.elevate(password);
-      const result = await adminApi.retentionPrune(days, reason.trim());
-      setPreview(result);
-      setPruneOpen(false);
-      pruneForm.resetFields();
-      messageApi.success(t('settings.applied'));
-      refreshDashboard();
-    } finally { setPruning(false); }
+  const pruneRetention = async ({ reason }: AdminReauthInput) => {
+    const result = await adminApi.retentionPrune(days, reason);
+    setPreview(result);
+    setPruneOpen(false);
+    messageApi.success(t('settings.applied'));
+    refreshDashboard();
   };
 
   const snapshot = dashboard.data;
@@ -351,7 +355,7 @@ export default function OperationsPage() {
           title={t('admin.liveShareDetails')}
           extra={<Typography.Text type="secondary">{t('admin.metricsUpdatedAt', { time: formatTimestamp(liveShare.generatedAt, locale) })}</Typography.Text>}
         >
-          <Table<PublicLiveshareStatItem>
+          <ResponsiveTable<PublicLiveshareStatItem>
             rowKey="publicShareId"
             dataSource={liveShare.items}
             size="middle"
@@ -419,14 +423,47 @@ export default function OperationsPage() {
 
     <Typography.Title className="operations-section-title" level={2}>{t('admin.maintenance')}</Typography.Title>
     <div className="content-grid">
-      <Card className="surface" title={t('admin.retention')}>
+      <Card id="admin-retention-section" className="surface admin-retention-section" title={t('admin.retention')}>
         <Alert showIcon type="warning" message={t('admin.pruneWarning')} style={{ marginBottom: 18 }} />
         <Form layout="vertical"><Form.Item label={t('admin.retentionDays')}><InputNumber min={1} max={3650} value={days} onChange={(value) => setDays(value ?? 30)} style={{ width: '100%' }} /></Form.Item></Form>
         <Space wrap><Button icon={<SearchOutlined />} loading={working} onClick={() => void previewRetention()}>{t('admin.preview')}</Button><Button danger type="primary" icon={<DeleteOutlined />} onClick={() => setPruneOpen(true)}>{t('admin.prune')}</Button></Space>
-        {preview && <pre className="json-preview" style={{ marginTop: 18 }}>{JSON.stringify(preview, null, 2)}</pre>}
+        {preview && (
+          <Descriptions
+            column={{ xs: 1, sm: 2 }}
+            size="small"
+            style={{ marginTop: 18 }}
+            items={[
+              { key: 'scanned', label: t('admin.retentionScanned'), children: Number(preview.scannedSessionCount ?? 0).toLocaleString(locale) },
+              { key: 'affected', label: t('admin.retentionAffected'), children: Number(preview.affectedSessionCount ?? 0).toLocaleString(locale) },
+              { key: 'events', label: t('admin.retentionEvents'), children: Number(preview.eventCount ?? 0).toLocaleString(locale) },
+              { key: 'more', label: t('admin.retentionMore'), children: preview.hasMore === true ? t('common.yes') : t('common.no') },
+              { key: 'cutoff', label: t('admin.retentionCutoff'), children: typeof preview.cutoffOccurredBefore === 'string' ? formatTimestamp(preview.cutoffOccurredBefore, locale) : '—' },
+              { key: 'evaluated', label: t('admin.retentionEvaluated'), children: typeof preview.evaluatedAt === 'string' ? formatTimestamp(preview.evaluatedAt, locale) : '—' },
+            ]}
+          />
+        )}
+        {preview && (
+          <Collapse
+            ghost
+            items={[{
+              key: 'raw',
+              label: t('admin.rawDetail'),
+              children: <pre className="json-preview">{JSON.stringify(preview, null, 2)}</pre>,
+            }]}
+          />
+        )}
       </Card>
       <Card className="surface" title={t('backup.title')}><Alert showIcon type="info" message={t('backup.scope')} style={{ marginBottom: 16 }} /><Button type="primary" icon={<DownloadOutlined />} onClick={() => navigate('/admin/backups')}>{t('backup.title')}</Button></Card>
     </div>
-    <Modal open={pruneOpen} title={t('admin.prune')} okText={t('admin.prune')} cancelText={t('common.cancel')} confirmLoading={pruning} onCancel={() => { setPruneOpen(false); pruneForm.resetFields(); }} onOk={() => void pruneRetention()}><Alert type="warning" showIcon message={t('admin.pruneWarning')} style={{ marginBottom: 16 }} /><Form form={pruneForm} layout="vertical"><Form.Item name="password" label={t('auth.password')} rules={[{ required: true }]}><Input.Password autoComplete="current-password" /></Form.Item><Form.Item name="reason" label={t('admin.reason')} rules={[{ required: true }, { min: 3 }, { max: 500 }]}><Input.TextArea rows={3} maxLength={500} showCount /></Form.Item></Form></Modal>
+    <AdminReauthModal
+      open={pruneOpen}
+      title={t('admin.prune')}
+      okText={t('admin.prune')}
+      danger
+      onCancel={() => setPruneOpen(false)}
+      onSubmit={pruneRetention}
+    >
+      <Alert type="warning" showIcon message={t('admin.pruneWarning')} style={{ marginBottom: 16 }} />
+    </AdminReauthModal>
   </>;
 }

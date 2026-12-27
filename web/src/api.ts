@@ -15,9 +15,6 @@ import type {
   AuthSession,
   CursorPage,
   ExcelExportSettings,
-  AccountShareGrant,
-  SessionShareOptions,
-  SharedSessionSummary,
   ExcelExportSettingsResponse,
   ExcelCorrectionApplyResult,
   ExcelCorrectionCapabilities,
@@ -113,12 +110,12 @@ function assertRequestAccount(config: AuthScopedRequest): void {
 }
 
 function normalizeError(error: unknown): ApiError {
-  if (error instanceof ApiError) return error;
+  if (error instanceof ApiError) return trackElevation(error);
   if (axios.isAxiosError(error)) {
     const body = error.response?.data as ErrorEnvelope | undefined;
     const serverError = body?.error;
     const mutationError = body?.result;
-    return new ApiError(
+    return trackElevation(new ApiError(
       error.response?.status ?? 0,
       serverError?.code ?? mutationError?.code ?? body?.code ?? (error.code === 'ECONNABORTED' ? 'TIMEOUT' : 'NETWORK_ERROR'),
       serverError?.message ?? mutationError?.message ?? body?.message ?? error.message,
@@ -126,9 +123,16 @@ function normalizeError(error: unknown): ApiError {
         currentVersion: mutationError.currentVersion,
         currentEntity: mutationError.currentEntity,
       } : undefined),
-    );
+    ));
   }
-  return new ApiError(0, 'UNKNOWN_ERROR', error instanceof Error ? error.message : 'Unknown error');
+  return trackElevation(new ApiError(0, 'UNKNOWN_ERROR', error instanceof Error ? error.message : 'Unknown error'));
+}
+
+function trackElevation(error: ApiError): ApiError {
+  if (error.code === 'ADMIN_ELEVATION_REQUIRED' || error.code === 'ADMIN_ELEVATION_INVALID') {
+    adminElevation = null;
+  }
+  return error;
 }
 
 async function normalizeResponseError(error: unknown): Promise<ApiError> {
@@ -136,17 +140,24 @@ async function normalizeResponseError(error: unknown): Promise<ApiError> {
     try {
       const body = JSON.parse(await error.response.data.text()) as ErrorEnvelope;
       const serverError = body.error;
-      return new ApiError(
+      return trackElevation(new ApiError(
         error.response.status,
         serverError?.code ?? body.code ?? 'REQUEST_FAILED',
         serverError?.message ?? body.message ?? error.message,
         serverError?.details,
-      );
+      ));
     } catch (parseError) {
       if (parseError instanceof ApiError) return parseError;
     }
   }
   return normalizeError(error);
+}
+
+/** Seconds left on the in-memory administrator elevation, or 0. */
+export function adminElevationRemainingSeconds(): number {
+  if (!adminElevation) return 0;
+  const remaining = Math.ceil((adminElevation.expiresAt - Date.now()) / 1_000);
+  return remaining > 0 ? remaining : 0;
 }
 
 function publishAuth(session: AuthSession | null, newContext = false) {
@@ -195,7 +206,7 @@ async function requestRefreshWithOneRotationRetry(generation: number): Promise<A
 
 function requestRefreshAcrossTabs(generation: number): Promise<AuthSession> {
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request('openlogtool.web.refresh', () => requestRefreshWithOneRotationRetry(generation));
+    return navigator.locks.request('callsign-roll-log.web.refresh', () => requestRefreshWithOneRotationRetry(generation));
   }
   return requestRefreshWithOneRotationRetry(generation);
 }
@@ -291,8 +302,13 @@ export const authApi = {
   async login(username: string, password: string): Promise<AuthSession> {
     return authenticate('/web-auth/login', { username, password, deviceId: webDeviceId });
   },
-  async register(username: string, password: string): Promise<AuthSession> {
-    return authenticate('/web-auth/register', { username, password, deviceId: webDeviceId });
+  async register(username: string, password: string, inviteCode?: string): Promise<AuthSession> {
+    return authenticate('/web-auth/register', {
+      username,
+      password,
+      deviceId: webDeviceId,
+      ...(inviteCode?.trim() ? { inviteCode: inviteCode.trim() } : {}),
+    });
   },
   async bootstrap(username: string, password: string, bootstrapSecret: string): Promise<AuthSession> {
     return authenticate('/web-auth/bootstrap', { username, password, deviceId: webDeviceId }, { headers: { 'X-Bootstrap-Secret': bootstrapSecret } });
@@ -337,7 +353,7 @@ export const accountApi = {
   downloadPersonalSnapshot: () => unwrap(api.get<{ personalSnapshot: PersonalSnapshotDownload }>('/account/personal-snapshot/download')),
   exportPersonalSnapshotSessionDatabaseV7: (sessionId: string) => downloadGetFile(
     `/account/personal-snapshot/sessions/${encodeURIComponent(sessionId)}/database-backup-v7`,
-    `openlogtool-session-${sessionId}-v7.json`,
+    `callsign-roll-log-session-${sessionId}-v7.json`,
   ),
   personalSession: (sessionId: string) =>
     unwrap(api.get<PersonalSessionDetails>(`/account/personal-snapshot/sessions/${encodeURIComponent(sessionId)}`)),
@@ -351,57 +367,6 @@ export const accountApi = {
     unwrap(api.put<ExcelExportSettingsResponse>('/account/excel-export-settings', {
       excelExportSettings,
     })),
-  sessionShares: (box: 'inbox' | 'outbox' | 'active') =>
-    unwrap(api.get<{ items: AccountShareGrant[] }>('/account/session-shares', { params: { box } })),
-  createSessionShare: (body: {
-    granteeUsername: string;
-    includePersonal: boolean;
-    includeOwned: boolean;
-    includeEditor: boolean;
-    canJoinAs: 'editor' | 'viewer' | 'none';
-  }) => unwrap(api.post<{ share: AccountShareGrant }>('/account/session-shares', body)),
-  saveBatchShare: (body: SessionShareOptions & { granteeUsername?: string }, id?: string, key: string = crypto.randomUUID()) =>
-    unwrap(api.request<{ share: AccountShareGrant }>({ method: id ? 'PATCH' : 'POST',
-      url: `/account/session-shares${id ? `/${encodeURIComponent(id)}` : ''}`,
-      data: { ...body, includePersonal: true, includeOwned: true, includeEditor: false, canJoinAs: 'none' },
-      headers: { 'Idempotency-Key': key } })),
-  acceptSessionShare: (id: string) =>
-    unwrap(api.post<{ share: AccountShareGrant }>(`/account/session-shares/${encodeURIComponent(id)}/accept`, {})),
-  rejectSessionShare: (id: string) =>
-    unwrap(api.post<{ share: AccountShareGrant }>(`/account/session-shares/${encodeURIComponent(id)}/reject`, {})),
-  cancelSessionShare: (id: string) =>
-    unwrap(api.post<{ share: AccountShareGrant }>(`/account/session-shares/${encodeURIComponent(id)}/cancel`, {})),
-  revokeSessionShare: (id: string) =>
-    unwrap(api.post<{ share: AccountShareGrant }>(`/account/session-shares/${encodeURIComponent(id)}/revoke`, {})),
-  sessionShareBlocks: () =>
-    unwrap(api.get<{ items: Array<{ blockedUserId: string; username: string; createdAt: string }> }>('/account/session-share-blocks')),
-  blockSessionShare: (username: string) =>
-    unwrap(api.put<{ blockedUserId: string }>(`/account/session-share-blocks/${encodeURIComponent(username)}`)),
-  unblockSessionShare: (username: string) =>
-    unwrap(api.delete<{ blockedUserId: string }>(`/account/session-share-blocks/${encodeURIComponent(username)}`)),
-  sharedSessions: () =>
-    unwrap(api.get<{ items: SharedSessionSummary[] }>('/account/shared-sessions')),
-  sharedSession: (source: 'personal' | 'collaboration', sessionId: string, grantId?: string) =>
-    unwrap(api.get<SharedSessionSummary>(`/account/shared-sessions/${source}/${encodeURIComponent(sessionId)}`, { params: { grantId } })),
-  sharedSessionLogs: async (source: 'personal' | 'collaboration', sessionId: string, params: { page: number; pageSize: number; grantId?: string; q?: string }) => {
-    const result = await unwrap(api.get<Page<Record<string, unknown>> & { session?: SharedSessionSummary }>(`/account/shared-sessions/${source}/${encodeURIComponent(sessionId)}/logs`, { params }));
-    return { ...result, items: result.items.map(row => ({ ...row,
-      syncId: row.syncId ?? row.sync_id, sessionId: row.sessionId ?? row.session_id,
-      rstSent: row.rstSent ?? row.rst_sent, rstRcvd: row.rstRcvd ?? row.rst_rcvd,
-      createdAt: row.createdAt ?? row.created_at, updatedAt: row.updatedAt ?? row.updated_at,
-    } as unknown as LogRecord)) };
-  },
-  mutateSharedRecord: (session: SharedSessionSummary, body: Record<string, unknown>, key: string = crypto.randomUUID()) =>
-    unwrap(api.post(`/account/shared-sessions/${session.source}/${encodeURIComponent(session.sessionId)}/logs/mutations`,
-      { grantId: session.grantId, ...body }, { headers: { 'Idempotency-Key': key } })),
-  joinPassphrase: (sessionId: string) =>
-    unwrap(api.get<{ configured: boolean; updatedAt: string | null }>(`/sessions/${encodeURIComponent(sessionId)}/join-passphrase`)),
-  setJoinPassphrase: (sessionId: string, passphrase: string) =>
-    unwrap(api.put<{ configured: true; passphrase: string; updatedAt: string }>(`/sessions/${encodeURIComponent(sessionId)}/join-passphrase`, { passphrase })),
-  clearJoinPassphrase: (sessionId: string) =>
-    unwrap(api.delete<{ configured: false }>(`/sessions/${encodeURIComponent(sessionId)}/join-passphrase`)),
-  joinWithShare: (sessionId: string, passphrase: string) =>
-    unwrap(api.post<{ membership: { role: string; joinSource: string } }>(`/sessions/${encodeURIComponent(sessionId)}/join-with-share`, { passphrase })),
 };
 
 export const socialApi = {
@@ -629,10 +594,15 @@ export interface RecoveryResult {
   copiedMemberCount: number;
 }
 
+export interface ConfigSourceMap {
+  [key: string]: 'override' | 'environment' | 'default';
+}
+
 export interface OperationalSettings {
   effective: Record<string, unknown>;
   desired: Record<string, unknown>;
   overrides: Record<string, unknown>;
+  sources?: ConfigSourceMap;
   restartRequired: boolean;
   restartRequiredKeys: string[];
   readOnly: Record<string, unknown>;
@@ -697,14 +667,69 @@ async function downloadGetFile(
   }
 }
 
+export interface FilingFooterItem {
+  text: string;
+  href: string;
+}
+
+export interface AdminSettings {
+  registrationEnabled: boolean;
+  registrationInviteRequired: boolean;
+  registrationFixedInviteConfigured: boolean;
+  filingFooter: FilingFooterItem[];
+}
+
+export type AdminSettingsUpdate = Partial<
+  Pick<
+    AdminSettings,
+    'registrationEnabled' | 'registrationInviteRequired'
+  >
+> & {
+  registrationFixedInviteCode?: string | null;
+};
+
+export interface RegistrationInvite {
+  id: string;
+  createdAt: string;
+  usedAt: string | null;
+  usedByUsername: string | null;
+  revokedAt: string | null;
+  status: 'unused' | 'used' | 'revoked';
+}
+
+export interface GeneratedRegistrationInvite {
+  id: string;
+  code: string;
+  createdAt: string;
+}
+
 export const adminApi = {
   overview: () => unwrap(api.get<AdminOverview>('/admin/overview')),
-  settings: () => unwrap(api.get<{ registrationEnabled: boolean }>('/admin/settings')),
-  updateSettings: (registrationEnabled: boolean, reason: string) =>
-    unwrap(api.patch<{ registrationEnabled: boolean }>('/admin/settings', {
-      registrationEnabled,
+  settings: () => unwrap(api.get<AdminSettings>('/admin/settings')),
+  updateSettings: (updates: AdminSettingsUpdate, reason: string) =>
+    unwrap(api.patch<AdminSettings>('/admin/settings', {
+      ...updates,
       reason,
     })),
+  registrationInvites: () =>
+    unwrap(api.get<{ items: RegistrationInvite[] }>('/admin/registration-invites')),
+  generateRegistrationInvite: (reason: string) =>
+    unwrap(api.post<GeneratedRegistrationInvite>('/admin/registration-invites', { reason })),
+  revokeRegistrationInvite: (id: string, reason: string) =>
+    unwrap(api.delete<{ id: string; status: 'revoked' }>(
+      `/admin/registration-invites/${encodeURIComponent(id)}`,
+      { data: { reason } },
+    )),
+  saveFilingFooter: (html: string, reason: string) =>
+    unwrap(api.put<{ filingFooter: FilingFooterItem[] }>(
+      '/admin/filing-footer',
+      { html, reason },
+    )),
+  clearFilingFooter: (reason: string) =>
+    unwrap(api.delete<{ filingFooter: FilingFooterItem[] }>(
+      '/admin/filing-footer',
+      { data: { reason } },
+    )),
   users: (params: { page: number; pageSize: number; q?: string; role?: string }) =>
     unwrap(api.get<Page<User>>('/admin/users', { params })),
   updateRole: (userId: string, role: 'admin' | 'user', reason: string) =>
@@ -741,7 +766,7 @@ export const adminApi = {
     unwrap(api.get<Page<LogRecord>>(`/admin/personal-snapshots/${encodeURIComponent(userId)}/sessions/${encodeURIComponent(sessionId)}/logs`, { params, headers: { 'X-Admin-Access-Id': accessId } })),
   exportPersonalSnapshotSessionDatabaseV7: (userId: string, sessionId: string) => downloadGetFile(
     `/admin/personal-snapshots/${encodeURIComponent(userId)}/sessions/${encodeURIComponent(sessionId)}/database-backup-v7`,
-    `openlogtool-session-${sessionId}-v7.json`,
+    `callsign-roll-log-session-${sessionId}-v7.json`,
     { 'X-Admin-Access-Id': crypto.randomUUID() },
   ),
   personalDictionarySnapshots: (params: { page: number; pageSize: number; q?: string }) =>
@@ -751,7 +776,7 @@ export const adminApi = {
       headers: { 'X-Admin-Access-Id': accessId },
     })),
   session: (sessionId: string, accessId: string) => unwrap(api.get<AdminSessionDetails>(`/admin/sessions/${encodeURIComponent(sessionId)}`, { headers: { 'X-Admin-Access-Id': accessId } })),
-  sessionLogs: (sessionId: string, accessId: string, params: { page: number; pageSize: number; q?: string; includeDeleted?: boolean }) =>
+  sessionLogs: (sessionId: string, accessId: string, params: { page: number; pageSize: number; q?: string; includeDeleted?: boolean; sort?: 'timeAsc' | 'timeDesc' }) =>
     unwrap(api.get<Page<LogRecord>>(`/admin/sessions/${encodeURIComponent(sessionId)}/logs`, { params, headers: { 'X-Admin-Access-Id': accessId } })),
   sessionMembers: (sessionId: string, accessId: string) =>
     unwrap(api.get<{ items: AdminMember[] }>(`/admin/sessions/${encodeURIComponent(sessionId)}/members`, { headers: { 'X-Admin-Access-Id': accessId } })),
@@ -802,15 +827,15 @@ export const adminApi = {
     unwrap(api.delete<LlmCredentialStatus>('/admin/llm-credential', { data: { reason } })),
   exportSession: (sessionId: string, format: 'csv' | 'json', includeDeleted: boolean, reason: string) =>
     downloadAdminFile(`/admin/sessions/${encodeURIComponent(sessionId)}/export`, { format, includeDeleted, reason }, `session.${format}`),
-  downloadBackup: (reason: string) => downloadAdminFile('/admin/database-backup', { reason }, 'openlogtool.db'),
+  downloadBackup: (reason: string) => downloadAdminFile('/admin/database-backup', { reason }, 'callsign-roll-log.db'),
   recoveryStatus: () => unwrap(api.get<DatabaseRecoveryStatus>('/admin/database-recovery')),
   previewRestore: (file: File) => unwrap(api.post<DatabaseRestorePreview>('/admin/database-recovery/preview', file,
     { headers: { 'Content-Type': 'application/octet-stream' }, timeout: 180_000 })),
   confirmRestore: (preview: DatabaseRestorePreview, reason: string, confirmation: string, mutationId: string) =>
     unwrap(api.post('/admin/database-recovery/confirm', { id: preview.id, sha256: preview.sha256, reason, confirmation },
       { headers: { 'Idempotency-Key': mutationId } })),
-  downloadSafetyBackup: (reason: string) => downloadAdminFile('/admin/database-recovery/safety-backup', { reason }, 'openlogtool-before-restore.sqlite3'),
-  audit: (params: { page: number; pageSize: number; action?: string }) =>
+  downloadSafetyBackup: (reason: string) => downloadAdminFile('/admin/database-recovery/safety-backup', { reason }, 'callsign-roll-log-before-restore.sqlite3'),
+  audit: (params: { page: number; pageSize: number; action?: string; actorUserId?: string; targetId?: string }) =>
     unwrap(api.get<Page<AuditEvent>>('/admin/governance-audit-events', { params })),
   metrics: () => unwrap(api.get<CollaborationMetrics>('/admin/collaboration-metrics')),
   publicLiveshareStats: (limit = 50) =>
@@ -844,6 +869,8 @@ export const archiveApi = {
     unwrapArchive(api.get<{ data: Page<PublicArchiveCandidateAccount> }>(`/public-archive-lists/${encodeURIComponent(listId)}/candidate-accounts`, { params })),
   availableSessions: (listId: string, params: { page: number; pageSize: number; source?: 'personal' | 'collaboration' }) =>
     unwrapArchive(api.get<{ data: Page<AvailableArchiveSourceSession> }>(`/public-archive-lists/${encodeURIComponent(listId)}/available-sessions`, { params })),
+  addSessions: (listId: string, sessions: Array<{ sourceUserId: string; sourceKind: 'personal' | 'collaboration'; sourceSessionId: string }>) =>
+    unwrapArchive(api.post<{ data: { items: PublicArchiveSession[] } }>(`/public-archive-lists/${encodeURIComponent(listId)}/sessions/batch`, { sessions })),
   addSession: (listId: string, input: { sourceUserId: string; sourceKind: 'personal' | 'collaboration'; sourceSessionId: string }) =>
     unwrapArchive(api.post<{ data: PublicArchiveSession }>(`/public-archive-lists/${encodeURIComponent(listId)}/sessions`, input)),
   refreshSession: (listId: string, archiveSessionId: string) => unwrapArchive(api.put<{ data: PublicArchiveSession }>(`/public-archive-lists/${encodeURIComponent(listId)}/sessions/${encodeURIComponent(archiveSessionId)}/refresh`, {})),

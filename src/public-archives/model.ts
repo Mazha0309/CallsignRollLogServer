@@ -28,6 +28,8 @@ export interface PublicArchiveSessionDto {
   id: string;
   title: string;
   closedAt: string;
+  sourceStatus: 'active' | 'closed';
+  snapshotAt: string;
   displayOrder: number;
   logCount: number;
 }
@@ -56,6 +58,8 @@ export interface PublicArchiveSessionRow {
   id: string;
   title: string;
   closed_at: string;
+  source_status: 'active' | 'closed';
+  snapshot_at: string;
   display_order: number;
   log_count: number;
 }
@@ -99,6 +103,8 @@ export function publicArchiveSessionDto(
     id: row.id,
     title: row.title,
     closedAt: row.closed_at,
+    sourceStatus: row.source_status,
+    snapshotAt: row.snapshot_at,
     displayOrder: row.display_order,
     logCount: row.log_count,
   };

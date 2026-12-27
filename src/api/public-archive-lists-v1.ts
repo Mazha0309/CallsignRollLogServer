@@ -6,9 +6,10 @@ import { AppError } from '../errors/app-error';
 import { createAccessTokenMiddleware, V1AuthRequest } from '../middleware/auth-v1';
 import { ArchiveActor, requireArchiveListOwnerOrAdmin } from '../public-archives/access';
 import {
-  addArchiveMember, addArchiveSource, ArchiveAccountKind, ArchiveCandidateAccountQuery,
-  createArchiveList, createArchiveSnapshot, getArchiveList, listArchiveAccounts,
+  addArchiveMember, addArchiveSource, ArchiveAccountKind, ArchiveCandidateAccountQuery, ArchiveSnapshotInput,
+  createArchiveList, createArchiveSnapshot, createArchiveSnapshots, getArchiveList, listArchiveAccounts,
   listArchiveCandidateAccounts, listArchiveLists, listAvailableArchiveSessions,
+  MAX_ARCHIVE_SNAPSHOT_BATCH_SIZE,
   publishArchiveList, refreshArchiveSnapshot, removeArchiveMember, removeArchiveSession,
   removeArchiveSource, reorderArchiveSessions, resolveActiveUserIdByUsername,
   softDeleteArchiveList, unpublishArchiveList, updateArchiveListTitle,
@@ -95,6 +96,30 @@ export function createPublicArchiveListsV1Router(dependencies: PublicArchiveList
 
   router.get('/:listId/available-sessions', (req: V1AuthRequest, res, next) => { try { res.json({ data: listAvailableArchiveSessions(database(), req.params.listId, actor(req), { ...query(req), includeDeleted: false }) }); } catch (error) { next(error); } });
   const createSnapshot = (req: V1AuthRequest, res: Parameters<typeof router.post>[1] extends (req: never, res: infer R) => unknown ? R : never, next: (error?: unknown) => void) => { try { const body = requireJsonObject(req.body); rejectUnknownKeys(body, ['sourceUserId', 'sourceKind', 'sourceSessionId']); const sourceKind = requireString(body, 'sourceKind'); if (sourceKind !== 'personal' && sourceKind !== 'collaboration') throw new AppError(422, 'VALIDATION_FAILED', 'sourceKind must be personal or collaboration'); res.status(201).json({ data: createArchiveSnapshot(database(), req.params.listId, actor(req), { sourceUserId: requireString(body, 'sourceUserId', { max: 128 }), sourceKind, sourceSessionId: requireString(body, 'sourceSessionId', { max: 128 }) }) }); } catch (error) { next(error); } };
+  const parseSnapshotInput = (value: unknown): ArchiveSnapshotInput => {
+    const body = requireJsonObject(value);
+    rejectUnknownKeys(body, ['sourceUserId', 'sourceKind', 'sourceSessionId']);
+    const sourceKind = requireString(body, 'sourceKind');
+    if (sourceKind !== 'personal' && sourceKind !== 'collaboration') {
+      throw new AppError(422, 'VALIDATION_FAILED', 'sourceKind must be personal or collaboration');
+    }
+    return {
+      sourceUserId: requireString(body, 'sourceUserId', { max: 128 }),
+      sourceKind,
+      sourceSessionId: requireString(body, 'sourceSessionId', { max: 128 }),
+    };
+  };
+  const createSnapshotBatch = (req: V1AuthRequest, res: Parameters<typeof router.post>[1] extends (req: never, res: infer R) => unknown ? R : never, next: (error?: unknown) => void) => {
+    try {
+      const body = requireJsonObject(req.body);
+      rejectUnknownKeys(body, ['sessions']);
+      if (!Array.isArray(body.sessions) || body.sessions.length < 1 || body.sessions.length > MAX_ARCHIVE_SNAPSHOT_BATCH_SIZE) {
+        throw new AppError(422, 'VALIDATION_FAILED', `sessions must contain 1-${MAX_ARCHIVE_SNAPSHOT_BATCH_SIZE} items`);
+      }
+      res.status(201).json({ data: { items: createArchiveSnapshots(database(), req.params.listId, actor(req), body.sessions.map(parseSnapshotInput)) } });
+    } catch (error) { next(error); }
+  };
+  router.post('/:listId/sessions/batch', createSnapshotBatch);
   router.post('/:listId/sessions', createSnapshot);
   const refresh = (req: V1AuthRequest, res: any, next: (error?: unknown) => void) => { try { noBody(req); res.json({ data: refreshArchiveSnapshot(database(), req.params.listId, req.params.archiveSessionId, actor(req)) }); } catch (error) { next(error); } };
   router.put('/:listId/sessions/:archiveSessionId/refresh', refresh);

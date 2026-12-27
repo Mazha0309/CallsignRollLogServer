@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Empty, Form, List, Modal, Popconfirm, Select, Space, Tabs, Tag, message } from 'antd';
 import { ApiError, serverApi, socialApi } from '../../api';
@@ -22,13 +22,26 @@ function FriendWorkspace() {
   const { t } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const state = useAsync(socialApi.dashboard, [user?.id]);
   const server = useAsync(serverApi.info);
   const supportsDirectJoin = server.data?.features?.includes('friendDirectJoin') === true;
   const [messages, holder] = message.useMessage();
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState<FriendSession | null>(null);
-  const [tab, setTab] = useState('friends');
+  const requestedTab = searchParams.get('tab');
+  const validTab = requestedTab === 'messages' || requestedTab === 'sessions' ? requestedTab : 'friends';
+  const [tab, setTab] = useState(validTab);
+  useEffect(() => { setTab(validTab); }, [validTab]);
+  const changeTab = (next: string) => {
+    setTab(next);
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next === 'friends') params.delete('tab');
+      else params.set('tab', next);
+      return params;
+    }, { replace: true });
+  };
   const [inviteForm] = Form.useForm<{ username?: string; role: 'editor' | 'viewer' }>();
   const pending = useRef(new Map<string, string>());
   const running = useRef(false);
@@ -81,9 +94,9 @@ function FriendWorkspace() {
     {holder}
     <PageHeader title={t('socialTitle')} description={t('socialIntro')} actions={<Button icon={<ReloadOutlined />} loading={state.loading} disabled={busy} onClick={() => { server.reload(); reload(); }}>{t('common.refresh')}</Button>} />
     <AsyncContent loading={state.loading && !state.data} error={state.error} onRetry={reload}>
-      <Tabs className="detail-tabs" activeKey={tab} onChange={setTab} items={[
+      <Tabs className="detail-tabs" activeKey={tab} onChange={changeTab} items={[
         { key: 'friends', label: t('socialFriends'), children: <div className="social-workspace">
-          <FriendSearch dashboard={state.data} userId={user?.id} busy={busy || state.loading} onSend={username => mutate('POST', '/friend-requests', { username })} onReview={() => { setTab('messages'); reload(); }} />
+          <FriendSearch dashboard={state.data} userId={user?.id} busy={busy || state.loading} onSend={username => mutate('POST', '/friend-requests', { username })} onReview={() => { changeTab('messages'); reload(); }} />
           <Card className="surface" title={`${t('socialFriends')} (${state.data?.friends.length ?? 0})`}>
             <List className="social-list" dataSource={state.data?.friends ?? []} rowKey="userId"
               locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('socialNoFriends')} /> }}
@@ -128,7 +141,6 @@ function FriendWorkspace() {
         </div> },
       ]} />
     </AsyncContent>
-    <Button type="link" onClick={() => navigate('/app/legacy-sharing')}>{t('socialLegacy')}</Button>
     <Modal open={!!invite} title={invite?.title} confirmLoading={busy} onCancel={() => { if (!busy) setInvite(null); }} onOk={async () => {
       if (!invite) return;
       const values = await inviteForm.validateFields();

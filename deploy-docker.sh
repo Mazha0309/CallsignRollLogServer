@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# OpenLogTool Server Docker Compose 一键部署脚本
+# Callsign Roll Log Server Docker Compose 一键部署脚本
 # 用法: bash deploy-docker.sh [host_port]
 # 或: curl -fsSL https://raw.githubusercontent.com/Mazha0309/CallsignRollLogServer/main/deploy-docker.sh | bash -s -- [host_port]
 # 可通过 OPENLOGTOOL_BRANCH=dev 部署其他远端分支；默认部署 main。

@@ -47,6 +47,7 @@ function overridesDatabase(): Database.Database {
   insert.run('llmBaseUrl', JSON.stringify('https://llm.example/v1'));
   insert.run('llmModel', JSON.stringify('radio-correction-model'));
   insert.run('llmTimeoutSeconds', JSON.stringify(75));
+  insert.run('officialSiteUrl', JSON.stringify('https://radio.example.org/'));
   return db;
 }
 
@@ -64,6 +65,7 @@ test('container mode ignores a persisted port while applying all other overrides
     assert.equal(config.llmBaseUrl, 'https://llm.example/v1');
     assert.equal(config.llmModel, 'radio-correction-model');
     assert.equal(config.llmTimeoutSeconds, 75);
+    assert.equal(config.officialSiteUrl, 'https://radio.example.org/');
   } finally {
     db.close();
   }
@@ -81,6 +83,7 @@ test('non-container deployments continue to apply a persisted port override', ()
     assert.equal(config.accessTokenTtlSeconds, 1200);
     assert.equal(config.llmProvider, 'openai-chat');
     assert.equal(config.llmBaseUrl, 'https://llm.example/v1');
+    assert.equal(config.officialSiteUrl, 'https://radio.example.org/');
   } finally {
     db.close();
   }

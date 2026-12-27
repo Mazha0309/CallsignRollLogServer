@@ -5,6 +5,8 @@ import { consumePublicLink } from './link';
 import { translate, type Locale, type MessageKey } from './i18n';
 import { formatLogTime } from './time';
 import type { ArchiveDirectory, ArchiveSessionDetail, FatalReason, LivePhase, PublicArchiveLog, PublicLog } from './types';
+import { useServerFooter } from './useServerFooter';
+import type { FilingFooterItem } from './api';
 import { usePublicLiveshare } from './usePublicLiveshare';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -128,35 +130,69 @@ function Value({ children }: { children: string | null | undefined }) {
   return <>{children || '—'}</>;
 }
 
-function SiteFooter({ t }: {
+function ProjectNote({ officialSiteUrl, t }: {
+  officialSiteUrl: string;
+  t: (key: MessageKey, values?: Record<string, string | number>) => string;
+}) {
+  return (
+    <p className="project-note">
+      {t('footerProject')}{' '}
+      {officialSiteUrl && (
+        <>
+          <a href={officialSiteUrl} target="_blank" rel="noreferrer">
+            {t('footerWebsite')}
+          </a>
+          {t('footerOr')}
+        </>
+      )}
+      <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
+        {t('footerRepository')}
+      </a>
+    </p>
+  );
+}
+
+function SiteFooter({ officialSiteUrl, filingFooter, t }: {
+  officialSiteUrl: string;
+  filingFooter: FilingFooterItem[];
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
 }) {
   return (
     <footer className="site-footer">
       <p>{t('footer')}</p>
-      <p className="project-note">
-        {t('footerProject')}{' '}
-        <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
-          {t('footerRepository')}
-        </a>
-      </p>
+      <ProjectNote officialSiteUrl={officialSiteUrl} t={t} />
+      {filingFooter.length > 0 && (
+        <p className="filing-footer">
+          {filingFooter.map((item) => (
+            <a key={`${item.text}-${item.href}`} href={item.href} target="_blank" rel="noreferrer">
+              {item.text}
+            </a>
+          ))}
+        </p>
+      )}
       <p className="copyright">{t('footerCopyright')}</p>
     </footer>
   );
 }
 
-function ArchiveFooter({ t }: {
+function ArchiveFooter({ officialSiteUrl, filingFooter, t }: {
+  officialSiteUrl: string;
+  filingFooter: FilingFooterItem[];
   t: (key: MessageKey, values?: Record<string, string | number>) => string;
 }) {
   return (
     <footer className="site-footer">
       <p>{t('archiveFooter')}</p>
-      <p className="project-note">
-        {t('footerProject')}{' '}
-        <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
-          {t('footerRepository')}
-        </a>
-      </p>
+      <ProjectNote officialSiteUrl={officialSiteUrl} t={t} />
+      {filingFooter.length > 0 && (
+        <p className="filing-footer">
+          {filingFooter.map((item) => (
+            <a key={`${item.text}-${item.href}`} href={item.href} target="_blank" rel="noreferrer">
+              {item.text}
+            </a>
+          ))}
+        </p>
+      )}
       <p className="copyright">{t('footerCopyright')}</p>
     </footer>
   );
@@ -197,14 +233,16 @@ function LogCard({
   ordinal,
   locale,
   t,
+  className,
 }: {
   log: PublicLog | PublicArchiveLog;
   ordinal: number;
   locale: Locale;
   t: (key: MessageKey) => string;
+  className?: string;
 }) {
   return (
-    <article className="log-card">
+    <article className={className ?? 'log-card'}>
       <div className="log-card-heading">
         <span className="ordinal">#{ordinal}</span>
         <strong>{log.callsign}</strong>
@@ -234,8 +272,10 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [directorySortOrder, setDirectorySortOrder] = useState<'asc' | 'desc'>('desc');
   const deferredQuery = useDeferredValue(query);
   const t = (key: MessageKey, values?: Record<string, string | number>) => translate(locale, key, values);
+  const { officialSiteUrl, filingFooter } = useServerFooter();
 
   const setLocale = (nextLocale: Locale) => {
     setLocaleState(nextLocale);
@@ -261,15 +301,25 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   }, [route]);
   useEffect(() => {
     if (!archive) {
-      document.title = 'OpenLogTool Archive';
+      document.title = 'Callsign Roll Log Archive';
       return;
     }
     document.title = `${route.kind === 'list'
       ? (archive as ArchiveDirectory).title
-      : (archive as ArchiveSessionDetail).session.title} · OpenLogTool Archive`;
+      : (archive as ArchiveSessionDetail).session.title} · Callsign Roll Log Archive`;
   }, [archive, route.kind]);
   const detail = route.kind === 'session' && archive ? archive as ArchiveSessionDetail : null;
   const normalizedQuery = deferredQuery.trim().toLocaleUpperCase(locale);
+  const directory = route.kind === 'list' && archive ? archive as ArchiveDirectory : null;
+  const directorySessions = directory
+    ? [...directory.sessions]
+      .filter((session) => session.title.toLocaleUpperCase(locale).includes(normalizedQuery))
+      .sort((left, right) => {
+        const order = left.snapshotAt.localeCompare(right.snapshotAt);
+        return directorySortOrder === 'asc' ? order : -order;
+      })
+    : [];
+  const directoryRecordCount = directory?.sessions.reduce((total, session) => total + session.logCount, 0) ?? 0;
   const sortedLogs = detail ? sortArchiveLogs(detail.logs) : [];
   if (sortOrder === 'asc') sortedLogs.reverse();
   const filtered = normalizedQuery ? sortedLogs.filter((log) => [log.callsign, log.controller, log.qth ?? ''].some(
@@ -283,31 +333,65 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   const shellHeader = (
     <header className="site-header">
       <div className="brand" aria-label={t('brand')}>
-        <img className="brand-mark" src="/live/openlogtool-logo.png" alt="" />
+        <img className="brand-mark" src="/live/callsign-roll-log-logo.png" alt="" />
         <span><strong>{t('brand')}</strong><small>{t('publicArchive')}</small></span>
       </div>
       <HeaderControls locale={locale} setLocale={setLocale} theme={theme} setTheme={setTheme} t={t} />
     </header>
   );
   if (unavailable) {
-    return <div className="app-shell">{shellHeader}<main className="center-state"><div className="state-symbol" aria-hidden="true">×</div><h1>{t('archiveUnavailable')}</h1></main><ArchiveFooter t={t} /></div>;
+    return <div className="app-shell">{shellHeader}<main className="center-state"><div className="state-symbol" aria-hidden="true">×</div><h1>{t('archiveUnavailable')}</h1></main><ArchiveFooter officialSiteUrl={officialSiteUrl} filingFooter={filingFooter} t={t} /></div>;
   }
   if (!archive) {
-    return <div className="app-shell">{shellHeader}<main className="center-state" aria-live="polite"><h1>{t('archiveStatic')}</h1></main><ArchiveFooter t={t} /></div>;
+    return <div className="app-shell">{shellHeader}<main className="center-state" aria-live="polite"><h1>{t('archiveStatic')}</h1></main><ArchiveFooter officialSiteUrl={officialSiteUrl} filingFooter={filingFooter} t={t} /></div>;
   }
   if (route.kind === 'list') {
     const directory = archive as ArchiveDirectory;
     return (
       <div className="app-shell">{shellHeader}<main className="content archive-content">
         <section className="session-heading"><div><div className="eyebrow"><span className="read-only-badge">{t('readOnly')}</span><span>{t('archiveDirectory')}</span></div><h1>{directory.title}</h1></div><span className="archive-static-label">{t('archiveStatic')}</span></section>
-        <section className="archive-directory" aria-label={t('archiveDirectory')}>
-          {directory.sessions.length ? directory.sessions.map((session) => (
-            <ArchiveSessionLink className="archive-session-card" key={session.id} route={route} archiveSessionId={session.id}>
-              <span>{t('archivedSession')}</span><strong>{session.title}</strong><time dateTime={session.closedAt}>{formatTimestamp(session.closedAt, locale)}</time><small>{t('archiveRecordCount', { count: session.logCount.toLocaleString(locale) })}</small>
-            </ArchiveSessionLink>
-          )) : <div className="empty-history">{t('noRecords')}</div>}
+        <section className="archive-summary-grid" aria-label={t('archiveDirectorySummary')}>
+          <article><span>{t('archiveSessions')}</span><strong>{directory.sessions.length.toLocaleString(locale)}</strong></article>
+          <article><span>{t('records')}</span><strong>{directoryRecordCount.toLocaleString(locale)}</strong></article>
+          <article><span>{t('archiveSnapshot')}</span><strong>{t('readOnly')}</strong></article>
         </section>
-      </main><ArchiveFooter t={t} /></div>
+        <section className="archive-directory-toolbar" aria-label={t('archiveDirectory')}>
+          <div>
+            <h2>{t('archiveSessions')}</h2>
+            <p>{t('archiveDirectoryHint')}</p>
+          </div>
+          <div className="archive-directory-controls">
+            <label className="search-field">
+              <span className="sr-only">{t('archiveSearchSessions')}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('archiveSearchSessions')}
+              />
+            </label>
+            <label className="select-control archive-sort-control">
+              <span className="sr-only">{t('archiveSessionSort')}</span>
+              <select aria-label={t('archiveSessionSort')} value={directorySortOrder} onChange={(event) => setDirectorySortOrder(event.target.value as 'asc' | 'desc')}>
+                <option value="desc">{t('archiveNewestFirst')}</option>
+                <option value="asc">{t('archiveOldestFirst')}</option>
+              </select>
+            </label>
+          </div>
+        </section>
+        <section className="archive-directory" aria-label={t('archiveDirectory')}>
+          {directorySessions.length ? directorySessions.map((session) => (
+            <ArchiveSessionLink className="archive-session-card" key={session.id} route={route} archiveSessionId={session.id}>
+              <span className="archive-card-kicker">{t('archivedSession')}<span aria-hidden="true">↗</span></span>
+              <strong>{session.title}</strong>
+              <time dateTime={session.snapshotAt}>{formatTimestamp(session.snapshotAt, locale)}</time>
+              <small>{session.sourceStatus === 'active' ? t('archiveActiveAtCapture') : t('archiveClosedAtCapture')}</small>
+              <small>{t('archiveRecordCount', { count: session.logCount.toLocaleString(locale) })}</small>
+            </ArchiveSessionLink>
+          )) : <div className="empty-history">{directory.sessions.length ? t('noSearchResults') : t('noRecords')}</div>}
+        </section>
+      </main><ArchiveFooter officialSiteUrl={officialSiteUrl} filingFooter={filingFooter} t={t} /></div>
     );
   }
 
@@ -315,12 +399,13 @@ export function ArchiveApp({ route }: { route: ArchiveRoute }) {
   return (
     <div className="app-shell">{shellHeader}<main className="content archive-content">
       <nav className="archive-breadcrumb" aria-label={t('archiveDirectory')}><ArchiveBreadcrumb route={route}>{t('backToArchive')}</ArchiveBreadcrumb><span>/</span><span>{sessionDetail.session.title}</span></nav>
-      <section className="session-heading"><div><div className="eyebrow"><span className="read-only-badge">{t('readOnly')}</span><span>{t('archivedSession')}</span></div><h1>{sessionDetail.session.title}</h1></div><div className="archive-meta"><time dateTime={sessionDetail.session.closedAt}>{formatTimestamp(sessionDetail.session.closedAt, locale)}</time><span>{t('archiveRecordCount', { count: sessionDetail.session.logCount.toLocaleString(locale) })}</span></div></section>
+      <section className="session-heading"><div><div className="eyebrow"><span className="read-only-badge">{t('readOnly')}</span><span>{t('archivedSession')}</span></div><h1>{sessionDetail.session.title}</h1></div><div className="archive-meta"><span>{t('archiveCapturedAt')}</span><time dateTime={sessionDetail.session.snapshotAt}>{formatTimestamp(sessionDetail.session.snapshotAt, locale)}</time><span>{sessionDetail.session.sourceStatus === 'active' ? t('archiveActiveAtCapture') : t('archiveClosedAtCapture')}</span><span>{t('archiveRecordCount', { count: sessionDetail.session.logCount.toLocaleString(locale) })}</span></div></section>
+      <p className="archive-snapshot-note"><span aria-hidden="true">▣</span>{t('archiveSnapshotNotice')}</p>
       <section className="history-panel"><div className="history-heading"><div className="history-title"><div className="history-title-row"><h2>{t('history')}</h2><label className="select-control"><span className="sr-only">{t('archiveSort')}</span><select aria-label={t('archiveSort')} value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as 'asc' | 'desc'); setPage(1); }}><option value="asc">{t('archiveOldestFirst')}</option><option value="desc">{t('archiveNewestFirst')}</option></select></label></div><p>{t('archiveHistoryHint')}</p></div><label className="search-field"><span className="sr-only">{t('searchPlaceholder')}</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('searchPlaceholder')} /></label></div>
-        {visibleLogs.length ? <><div className="desktop-table"><table><thead><tr><th>{t('number')}</th><th>{t('time')}</th><th>{t('controller')}</th><th>{t('callsign')}</th><th>{t('rstSent')}</th><th>{t('rstReceived')}</th><th>{t('qth')}</th><th>{t('device')}</th><th>{t('power')}</th><th>{t('antenna')}</th><th>{t('height')}</th><th>{t('remarks')}</th></tr></thead><tbody>{visibleLogs.map((log) => <tr key={log.ordinal}><td className="ordinal-cell">#{log.ordinal}</td><td><time dateTime={log.time}>{formatLogTime(log.time, locale)}</time></td><td>{log.controller}</td><td className="callsign-cell">{log.callsign}</td><td>{log.rstSent || '—'}</td><td>{log.rstRcvd || '—'}</td><td><Value>{log.qth}</Value></td><td><Value>{log.device}</Value></td><td><Value>{log.power}</Value></td><td><Value>{log.antenna}</Value></td><td><Value>{log.height}</Value></td><td className="remarks-cell"><Value>{log.remarks}</Value></td></tr>)}</tbody></table></div><div className="mobile-cards">{visibleLogs.map((log) => <LogCard key={log.ordinal} log={log} ordinal={log.ordinal} locale={locale} t={t} />)}</div></> : <div className="empty-history">{sessionDetail.logs.length ? t('noSearchResults') : t('noRecords')}</div>}
+        {visibleLogs.length ? <div className="archive-record-grid">{visibleLogs.map((log) => <LogCard className="log-card archive-log-card" key={log.ordinal} log={log} ordinal={log.ordinal} locale={locale} t={t} />)}</div> : <div className="empty-history">{sessionDetail.logs.length ? t('noSearchResults') : t('noRecords')}</div>}
         {filtered.length > PAGE_SIZE && <nav className="pagination" aria-label={t('history')}><button type="button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>{t('previousPage')}</button><span>{t('pageStatus', { page, pages, count: filtered.length })}</span><button type="button" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>{t('nextPage')}</button></nav>}
       </section>
-    </main><ArchiveFooter t={t} /></div>
+    </main><ArchiveFooter officialSiteUrl={officialSiteUrl} filingFooter={filingFooter} t={t} /></div>
   );
 }
 
@@ -334,6 +419,7 @@ function LiveShareApp() {
   const [publicLink] = useState(consumePublicLink);
   const deferredQuery = useDeferredValue(query);
   const { state, retryNow } = usePublicLiveshare(publicLink);
+  const { officialSiteUrl, filingFooter } = useServerFooter();
   const t = (key: MessageKey, values?: Record<string, string | number>) => (
     translate(locale, key, values)
   );
@@ -354,8 +440,8 @@ function LiveShareApp() {
 
   useEffect(() => {
     document.title = state.session?.title
-      ? `${state.session.title} · OpenLogTool Live`
-      : 'OpenLogTool Live';
+      ? `${state.session.title} · Callsign Roll Log Live`
+      : 'Callsign Roll Log Live';
   }, [state.session?.title]);
 
   const chronological = useMemo(() => [...state.logs].sort((left, right) => (
@@ -384,7 +470,7 @@ function LiveShareApp() {
   const shellHeader = (
     <header className="site-header">
       <div className="brand" aria-label={t('brand')}>
-        <img className="brand-mark" src="/live/openlogtool-logo.png" alt="" />
+        <img className="brand-mark" src="/live/callsign-roll-log-logo.png" alt="" />
         <span><strong>{t('brand')}</strong><small>{t('publicLive')}</small></span>
       </div>
       <HeaderControls
@@ -396,7 +482,7 @@ function LiveShareApp() {
       />
     </header>
   );
-  const shellFooter = <SiteFooter t={t} />;
+  const shellFooter = <SiteFooter officialSiteUrl={officialSiteUrl} filingFooter={filingFooter} t={t} />;
 
   if (state.phase === 'fatal') {
     return <div className="app-shell">{shellHeader}<FatalView reason={state.fatalReason ?? 'unavailable'} t={t} />{shellFooter}</div>;

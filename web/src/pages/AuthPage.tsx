@@ -1,14 +1,15 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Form, Input, Segmented, Space, Typography } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
-import { ApiError, authApi } from '../api';
+import { FilingFooter } from '../components/FilingFooter';
+import { ApiError, authApi, serverApi } from '../api';
 import { usePreferences } from '../PreferencesContext';
 import { useI18n } from '../useI18n';
 import { isLegacyCompatibleLogin, submittedUsername, type AuthMode } from '../utils/authCredentials';
 
-interface Values { username: string; password: string; confirmPassword?: string; bootstrapSecret?: string }
+interface Values { username: string; password: string; confirmPassword?: string; bootstrapSecret?: string; inviteCode?: string }
 
 export default function AuthPage({ mode }: { mode: AuthMode }) {
   const { user, login, register } = useAuth();
@@ -19,7 +20,23 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [passwordChangeToken, setPasswordChangeToken] = useState<string | null>(null);
+  const [inviteRequired, setInviteRequired] = useState(false);
+  const [inviteFieldVisible, setInviteFieldVisible] = useState(false);
   const legacyCompatibleLogin = isLegacyCompatibleLogin(mode, Boolean(passwordChangeToken));
+  useEffect(() => {
+    if (mode !== 'register') return;
+    let active = true;
+    serverApi.info().then(
+      (info) => {
+        if (!active) return;
+        const required = info.registrationInviteRequired === true;
+        setInviteRequired(required);
+        if (required) setInviteFieldVisible(true);
+      },
+      () => { if (active) setInviteFieldVisible(true); },
+    );
+    return () => { active = false; };
+  }, [mode]);
   if (user) return <Navigate to={user.mustChangePassword ? '/app/account' : '/app'} replace />;
 
   const submit = async (values: Values) => {
@@ -39,7 +56,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
       const authenticated = mode === 'login'
         ? await login(username, values.password)
         : mode === 'register'
-          ? await register(username, values.password)
+          ? await register(username, values.password, values.inviteCode)
           : (await authApi.bootstrap(username, values.password, values.bootstrapSecret ?? '')).user;
       const redirect = (location.state as { from?: string } | null)?.from;
       navigate(redirect ?? (authenticated.mustChangePassword ? '/app/account' : '/app'), { replace: true });
@@ -52,7 +69,16 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
           return;
         }
       }
-      setError(reason instanceof ApiError ? `${reason.message} (${reason.code})` : t('auth.failed'));
+      if (reason instanceof ApiError && reason.code === 'REGISTRATION_INVITE_REQUIRED') {
+        setInviteFieldVisible(true);
+        setInviteRequired(true);
+        setError(t('auth.inviteCodeRequired'));
+      } else if (reason instanceof ApiError && reason.code === 'REGISTRATION_INVITE_INVALID') {
+        setInviteFieldVisible(true);
+        setError(t('auth.inviteCodeInvalid'));
+      } else {
+        setError(reason instanceof ApiError ? `${reason.message} (${reason.code})` : t('auth.failed'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -65,7 +91,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
         <Segmented size="small" value={themeMode} options={[{ label: '◐', value: 'system' }, { label: '☀', value: 'light' }, { label: '☾', value: 'dark' }]} onChange={(value) => setThemeMode(value as 'system' | 'light' | 'dark')} />
       </div>
       <aside className="auth-aside">
-        <div><img className="brand-mark auth-brand-mark" src="/openlogtool-logo.png" alt="Callsign Roll Log" /><Typography.Title>Callsign Roll Log</Typography.Title><p>{t('brand.subtitle')}</p></div>
+        <div><img className="brand-mark auth-brand-mark" src="/callsign-roll-log-logo.png" alt="Callsign Roll Log" /><Typography.Title>Callsign Roll Log</Typography.Title><p>{t('brand.subtitle')}</p></div>
         <small>Callsign Roll Log Server WebUI</small>
       </aside>
       <main className="auth-panel">
@@ -84,6 +110,9 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
             {(mode === 'register' || mode === 'bootstrap' || passwordChangeToken) && <Form.Item label={t('auth.confirmPassword')} name="confirmPassword" dependencies={['password']} rules={[{ required: true }]}>
               <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
             </Form.Item>}
+            {mode === 'register' && (inviteRequired || inviteFieldVisible) && <Form.Item label={t('auth.inviteCode')} name="inviteCode" extra={t('auth.inviteCodeHint')} rules={inviteRequired ? [{ required: true }] : []}>
+              <Input autoComplete="off" />
+            </Form.Item>}
             <Button block type="primary" htmlType="submit" loading={submitting}>{passwordChangeToken ? t('common.save') : mode === 'login' ? t('auth.login') : mode === 'register' ? t('auth.register') : t('auth.bootstrap')}</Button>
           </Form>
           {!passwordChangeToken && <Space style={{ marginTop: 18 }}>
@@ -92,6 +121,7 @@ export default function AuthPage({ mode }: { mode: AuthMode }) {
             {mode === 'register' && <Link to="/bootstrap">{t('auth.bootstrap')}</Link>}
           </Space>}
         </Card>
+        <FilingFooter />
       </main>
     </div>
   );

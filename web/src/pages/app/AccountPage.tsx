@@ -1,9 +1,10 @@
-import { DeleteOutlined, LockOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, message } from 'antd';
+import { DeleteOutlined, LinkOutlined, LockOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Form, Input, Popconfirm, Tag, Typography, message } from 'antd';
 import { useState } from 'react';
 import { useAuth } from '../../AuthContext';
 import { ApiError, accountApi, type DeviceSession } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { useAsync } from '../../hooks/useAsync';
 import { useI18n } from '../../useI18n';
@@ -38,8 +39,11 @@ export default function AccountPage() {
   return (
     <>
       {contextHolder}
-      <PageHeader title={t('account.title')} />
+      <PageHeader title={t('account.title')} description={t('account.description')} />
       {user?.mustChangePassword && <Alert type="warning" showIcon message={t('account.security')} description={t('account.newPassword')} style={{ marginBottom: 16 }} />}
+      <Card className="surface account-connect-card" title={t('account.connectTitle')} extra={<Button type="primary" icon={<LinkOutlined />} onClick={() => navigate('/connect')}>{t('account.connectAction')}</Button>} style={{ marginBottom: 16 }}>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>{t('account.connectHint')}</Typography.Paragraph>
+      </Card>
       <div className="content-grid">
         <Card className="surface" title={t('account.profile')}>
           <Form form={profileForm} layout="vertical" initialValues={{ username: user?.username }} onFinish={saveProfile}>
@@ -58,12 +62,12 @@ export default function AccountPage() {
       </div>
       <Card className="surface table-card" title={t('account.devices')} extra={<Button type="text" icon={<ReloadOutlined />} onClick={() => { account.reload(); devices.reload(); }}>{t('common.refresh')}</Button>} style={{ marginTop: 16 }}>
         <AsyncContent loading={devices.loading || account.loading} error={devices.error ?? account.error} empty={!devices.loading && !account.loading && !devices.data?.items.length} onRetry={() => { account.reload(); devices.reload(); }}>
-          <Table<DeviceSession> rowKey="id" dataSource={devices.data?.items ?? []} scroll={{ x: 760 }} columns={[
-            { title: t('account.device'), dataIndex: 'deviceId', render: (value: string | null, row) => <Space>{value ?? '—'}{row.current && <Tag color="blue">{t('account.current')}</Tag>}</Space> },
-            { title: 'User-Agent', dataIndex: 'userAgent', ellipsis: true },
-            { title: t('account.lastUsed'), dataIndex: 'lastUsedAt', render: (value: string | null) => value ? new Date(value).toLocaleString(locale) : '—' },
-            { title: t('account.expires'), dataIndex: 'expiresAt', render: (value: string) => account.data?.loginNeverExpires ? <Tag color="blue">{t('account.neverExpires')}</Tag> : new Date(value).toLocaleString(locale) },
-            { title: t('common.actions'), render: (_, row) => row.current ? null : <Popconfirm title={t('common.revoke')} onConfirm={async () => { await accountApi.revokeDevice(row.id); devices.reload(); }}><Button danger type="text" icon={<DeleteOutlined />}>{t('common.revoke')}</Button></Popconfirm> },
+          <ResponsiveTable<DeviceSession> rowKey="id" dataSource={devices.data?.items ?? []} scroll={{ x: 980 }} columns={[
+            { title: t('account.device'), dataIndex: 'deviceId', width: 280, render: (value: string | null, row) => <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, whiteSpace: 'normal' }}><span className="identifier-value">{value ?? '—'}</span>{row.current && <Tag color="blue">{t('account.current')}</Tag>}</div> },
+            { title: 'User-Agent', dataIndex: 'userAgent', width: 260, ellipsis: true },
+            { title: t('account.lastUsed'), dataIndex: 'lastUsedAt', width: 190, render: (value: string | null) => value ? new Date(value).toLocaleString(locale) : '—' },
+            { title: t('account.expires'), dataIndex: 'expiresAt', width: 190, render: (value: string) => account.data?.loginNeverExpires ? <Tag color="blue">{t('account.neverExpires')}</Tag> : new Date(value).toLocaleString(locale) },
+            { title: t('common.actions'), width: 110, render: (_, row) => row.current ? null : <Popconfirm title={t('common.revoke')} onConfirm={async () => { await accountApi.revokeDevice(row.id); devices.reload(); }}><Button danger type="text" icon={<DeleteOutlined />}>{t('common.revoke')}</Button></Popconfirm> },
           ]} pagination={false} />
         </AsyncContent>
       </Card>

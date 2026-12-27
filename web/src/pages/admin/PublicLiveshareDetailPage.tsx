@@ -10,7 +10,6 @@ import {
   Card,
   Descriptions,
   Statistic,
-  Table,
   Tag,
   Typography,
 } from 'antd';
@@ -18,6 +17,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { adminApi } from '../../api';
 import { AsyncContent } from '../../components/AsyncContent';
+import { ResponsiveTable } from '../../components/ResponsiveTable';
 import { PageHeader } from '../../components/PageHeader';
 import { SessionStatusTag } from '../../components/SessionBadges';
 import { useAsync } from '../../hooks/useAsync';
@@ -176,7 +176,7 @@ export default function PublicLiveshareDetailPage() {
               })}</Tag>
             : <Typography.Text type="secondary">{t('admin.noCurrentVisitors')}</Typography.Text>}
         >
-          <Table<PublicLiveshareVisitor>
+          <ResponsiveTable<PublicLiveshareVisitor>
             rowKey={(visitor, index) => [
               visitor.ipAddress ?? 'unknown',
               index ?? 0,

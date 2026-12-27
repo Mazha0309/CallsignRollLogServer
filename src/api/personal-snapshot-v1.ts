@@ -313,7 +313,7 @@ export function createPersonalSnapshotV1Router(
       setRevisionEtag(res, row.revision);
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="openlogtool-personal-snapshot-r${row.revision}.json"`,
+        `attachment; filename="callsign-roll-log-personal-snapshot-r${row.revision}.json"`,
       );
       res.json({
         personalSnapshot: {

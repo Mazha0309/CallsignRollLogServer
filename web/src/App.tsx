@@ -4,6 +4,7 @@ import zhCN from 'antd/locale/zh_CN';
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
+import { UnsavedChangesProvider } from './components/UnsavedChangesProvider';
 import { PreferencesProvider, usePreferences } from './PreferencesContext';
 import { useI18n } from './useI18n';
 
@@ -16,11 +17,9 @@ const SessionDetailPage = lazy(() => import('./pages/app/SessionDetailPage'));
 const PersonalSessionDetailPage = lazy(() => import('./pages/app/PersonalSessionDetailPage'));
 const AccountPage = lazy(() => import('./pages/app/AccountPage'));
 const ConnectPage = lazy(() => import('./pages/ConnectPage'));
-const SharingPage = lazy(() => import('./pages/app/SharingPage'));
 const FriendsPage = lazy(() => import('./pages/app/FriendsPage'));
-const SharedSessionDetailPage = lazy(() => import('./pages/app/SharedSessionDetailPage'));
 const PersonalCloudPage = lazy(() => import('./pages/app/PersonalCloudPage'));
-const PublicArchiveListsPage = lazy(() => import('./pages/app/PublicArchiveListsPage'));
+const PublicHubPage = lazy(() => import('./pages/app/PublicHubPage'));
 const PublicArchiveListDetailPage = lazy(() => import('./pages/app/PublicArchiveListDetailPage'));
 const AdminOverviewPage = lazy(() => import('./pages/admin/AdminOverviewPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
@@ -71,12 +70,12 @@ function AppRoutes() {
         <Route path="sessions/collaboration/:sessionId" element={<SessionDetailPage />} />
         <Route path="sessions/personal/:sessionId" element={<PersonalSessionDetailPage />} />
         <Route path="sessions/:sessionId" element={<SessionDetailPage />} />
-        <Route path="sessions/shared/:source/:sessionId" element={<SharedSessionDetailPage />} />
+        <Route path="sessions/shared/:source/:sessionId" element={<Navigate to="/app/sessions" replace />} />
         <Route path="friends" element={<FriendsPage />} />
         <Route path="sharing" element={<Navigate to="/app/friends" replace />} />
-        <Route path="legacy-sharing" element={<SharingPage />} />
+        <Route path="legacy-sharing" element={<Navigate to="/app/friends" replace />} />
         <Route path="personal-cloud" element={<PersonalCloudPage />} />
-        <Route path="public-archives" element={<PublicArchiveListsPage />} />
+        <Route path="public-archives" element={<PublicHubPage />} />
         <Route path="public-archives/:listId" element={<PublicArchiveListDetailPage />} />
         <Route path="account" element={<AccountPage />} />
       </Route>
@@ -111,7 +110,7 @@ function ThemedApp() {
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: { colorPrimary: '#1677ff', borderRadius: 8, fontSize: 14 },
     components: { Layout: { bodyBg: 'var(--app-bg)', headerBg: 'var(--app-elevated)', siderBg: 'var(--app-elevated)' }, Menu: { itemBorderRadius: 7 } },
-  }}><AntApp><AuthProvider><AppRoutes /></AuthProvider></AntApp></ConfigProvider>;
+  }}><AntApp><AuthProvider><UnsavedChangesProvider><AppRoutes /></UnsavedChangesProvider></AuthProvider></AntApp></ConfigProvider>;
 }
 
 export default function App() {

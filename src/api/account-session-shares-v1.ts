@@ -34,6 +34,7 @@ import { rejectUnknownKeys, requireJsonObject, requireString } from '../utils/va
 import { getSocialRealtimeHub } from '../social/realtime';
 import { parseBatchShareOptions } from '../account-share/selection';
 import { mutateSharedRecord } from '../account-share/records';
+import { listSharedCallsignHistory, readSharedDictionary } from '../account-share/dictionary';
 
 interface AccountSessionSharesV1Dependencies {
   db?: Database.Database;
@@ -81,6 +82,7 @@ export function createAccountSessionSharesV1Router(
         'expiresAt',
         'scopeMode', 'selectedSessions', 'canEditLogs', 'canDeleteLogs',
         'requireCollaborationForPersonalEdits',
+        'shareDictionary',
       ]);
       const mutationId = requireIdempotencyKey(req);
       const requestHash = computeRequestHash('POST', '/api/v1/account/session-shares', body);
@@ -118,6 +120,29 @@ export function createAccountSessionSharesV1Router(
       });
       getSocialRealtimeHub(database()).notify([share.grantorUserId, share.granteeUserId]);
       res.status(201).json(payload);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/session-shares/:id/dictionary', (req: V1AuthRequest, res, next) => {
+    try {
+      res.json(readSharedDictionary(database(), {
+        grantId: req.params.id,
+        actorUserId: req.auth!.userId,
+      }));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/session-shares/:id/callsign-history', (req: V1AuthRequest, res, next) => {
+    try {
+      res.json(listSharedCallsignHistory(database(), {
+        grantId: req.params.id,
+        actorUserId: req.auth!.userId,
+        callsign: req.query.callsign,
+      }));
     } catch (error) {
       next(error);
     }
@@ -187,6 +212,7 @@ export function createAccountSessionSharesV1Router(
         'expiresAt',
         'scopeMode', 'selectedSessions', 'canEditLogs', 'canDeleteLogs',
         'requireCollaborationForPersonalEdits',
+        'shareDictionary',
       ]);
       const mutationId = requireIdempotencyKey(req);
       const requestHash = computeRequestHash(

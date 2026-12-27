@@ -436,7 +436,7 @@ describe('account personal cloud snapshot v1', () => {
     assert.equal(download.headers.get('etag'), '"1"');
     assert.match(
       download.headers.get('content-disposition') ?? '',
-      /openlogtool-personal-snapshot-r1\.json/,
+      /callsign-roll-log-personal-snapshot-r1\.json/,
     );
     assert.deepEqual(download.body.personalSnapshot.snapshot, snapshot);
 
@@ -447,7 +447,7 @@ describe('account personal cloud snapshot v1', () => {
     assert.equal(databaseBackup.status, 200);
     assert.match(
       databaseBackup.headers.get('content-disposition') ?? '',
-      /openlogtool-session-local-session-2026-07-18-r1-v7\.json/,
+      /callsign-roll-log-session-local-session-2026-07-18-r1-v7\.json/,
     );
     assert.equal(databaseBackup.headers.get('x-openlogtool-backup-format-version'), '7');
     assert.equal(databaseBackup.headers.get('x-personal-snapshot-revision'), '1');
@@ -571,7 +571,7 @@ describe('account personal cloud snapshot v1', () => {
     assert.equal(exported.status, 200);
     assert.match(
       exported.headers.get('content-disposition') ?? '',
-      /openlogtool-session-local-session-2026-07-18-r1-v7\.json/,
+      /callsign-roll-log-session-local-session-2026-07-18-r1-v7\.json/,
     );
     assert.deepEqual(exported.body.dictionary_items, []);
     assert.deepEqual(exported.body.collaboration_bindings, []);

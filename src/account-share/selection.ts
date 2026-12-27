@@ -13,7 +13,7 @@ export function parseBatchShareOptions(input: Record<string, unknown>): BatchSha
     }
     result.scopeMode = input.scopeMode;
   }
-  for (const key of ['canEditLogs', 'canDeleteLogs', 'requireCollaborationForPersonalEdits'] as const) {
+  for (const key of ['canEditLogs', 'canDeleteLogs', 'requireCollaborationForPersonalEdits', 'shareDictionary'] as const) {
     if (input[key] === undefined) continue;
     if (typeof input[key] !== 'boolean') throw new AppError(422, 'VALIDATION_FAILED', `${key} must be boolean`);
     result[key] = input[key];
@@ -44,6 +44,7 @@ export function resolveBatchShareOptions(db: Database.Database, owner: string, i
     selectedSessions: input.selectedSessions ?? (previous ? JSON.parse(previous.selected_sessions_json) as SelectedShareSession[] : []),
     canEditLogs: input.canEditLogs ?? (previous?.can_edit_logs === 1),
     canDeleteLogs: input.canDeleteLogs ?? (previous?.can_delete_logs === 1),
+    shareDictionary: input.shareDictionary ?? (previous?.share_dictionary === 1),
   };
   if (result.scopeMode === 'all') {
     if (input.selectedSessions?.length) throw new AppError(422, 'VALIDATION_FAILED', 'All-session sharing cannot also contain a selection');

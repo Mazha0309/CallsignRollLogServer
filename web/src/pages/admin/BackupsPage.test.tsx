@@ -6,7 +6,7 @@ import BackupsPage from './BackupsPage';
 
 const { api } = vi.hoisted(() => ({ api: { recoveryStatus: vi.fn(), elevate: vi.fn(), downloadBackup: vi.fn(),
   previewRestore: vi.fn(), confirmRestore: vi.fn(), downloadSafetyBackup: vi.fn() } }));
-vi.mock('../../api', () => ({ adminApi: api, ApiError: class extends Error {} }));
+vi.mock('../../api', () => ({ adminApi: api, ApiError: class extends Error {}, adminElevationRemainingSeconds: () => 0 }));
 const preview = { id: 'preview-1', sha256: 'a'.repeat(64), users: 2, sessions: 3, logs: 4, bytes: 4096,
   schemaVersion: 30, instanceId: 'server', adminUsername: 'admin', expiresAt: '2030-01-01T00:00:00Z' };
 beforeEach(() => {
@@ -21,7 +21,7 @@ it('downloads a backup only after reauthentication and reason', async () => {
   await user.click(await screen.findByRole('button', { name: /下载一致性备份|Download consistent backup/ }));
   await user.type(screen.getByLabelText(/^(密码|Password)$/, { selector: "input" }), 'admin-password');
   await user.type(screen.getByLabelText(/原因|Reason/, { selector: 'textarea' }), 'before upgrade');
-  await user.click(screen.getByRole('button', { name: /确\s*认|Confirm/ }));
+  await user.click(screen.getAllByRole('button', { name: /下载一致性备份|Download consistent backup/ }).at(-1)!);
   await waitFor(() => expect(api.downloadBackup).toHaveBeenCalledWith('before upgrade'));
   expect(api.elevate).toHaveBeenCalledWith('admin-password');
 });
@@ -30,7 +30,7 @@ it('validation does not restore; confirmation requires RESTORE and a second pass
   await user.upload(await screen.findByLabelText(/选择 SQLite|Choose SQLite/), new File(['sqlite'], 'backup.db'));
   await user.click(screen.getByRole('button', { name: /上传并校验|Upload and validate/ }));
   await user.type(screen.getByLabelText(/^(密码|Password)$/, { selector: "input" }), 'admin-password');
-  await user.click(screen.getByRole('button', { name: /确\s*认|Confirm/ }));
+  await user.click(screen.getAllByRole('button', { name: /上传并校验|Upload and validate/ }).at(-1)!);
   expect(await screen.findByText(/校验通过，尚未恢复|Validated — not restored yet/)).toBeTruthy();
   expect(api.confirmRestore).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: /恢复服务器数据|Restore server data/ }));

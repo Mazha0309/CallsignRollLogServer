@@ -19,6 +19,7 @@ export interface BatchShareOptions {
   selectedSessions?: SelectedShareSession[];
   canEditLogs?: boolean;
   canDeleteLogs?: boolean;
+  shareDictionary?: boolean;
 }
 
 export interface ShareScope {
@@ -47,6 +48,7 @@ export interface AccountShareGrantRow {
   can_edit_logs: number;
   personal_edit_requires_collaboration: number;
   can_delete_logs: number;
+  share_dictionary: number;
 }
 
 export interface AccountShareGrantDto {
@@ -67,6 +69,7 @@ export interface AccountShareGrantDto {
   selectedSessions: SelectedShareSession[];
   canEditLogs: boolean;
   canDeleteLogs: boolean;
+  shareDictionary: boolean;
   grantorUsername?: string;
   granteeUsername?: string;
 }
@@ -93,6 +96,7 @@ export function grantDto(row: AccountShareGrantRow): AccountShareGrantDto {
     selectedSessions: JSON.parse(row.selected_sessions_json) as SelectedShareSession[],
     canEditLogs: row.can_edit_logs === 1,
     canDeleteLogs: row.can_delete_logs === 1,
+    shareDictionary: row.share_dictionary === 1,
   };
 }
 

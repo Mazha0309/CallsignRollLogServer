@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: openlogtool-server-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: callsign-roll-log-server-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -54,12 +54,12 @@ jobs:
           persist-credentials: false
 
       - name: Build deployment image
-        run: docker build --tag openlogtool-server:ci .
+        run: docker build --tag callsign-roll-log-server:ci .
 
       - name: Start deployment image
         run: |
           docker run --detach \
-            --name openlogtool-server-ci \
+            --name callsign-roll-log-server-ci \
             --init \
             --publish 127.0.0.1:3000:3000 \
             --read-only \
@@ -72,12 +72,12 @@ jobs:
             --env ADMIN_BOOTSTRAP_TOKEN=ci-bootstrap-token-0123456789abcdef01234567 \
             --env INVITE_HMAC_KEY=ci-invite-key-0123456789abcdef0123456789abcdef \
             --env PUBLIC_SHARE_HMAC_KEY=ci-public-key-0123456789abcdef0123456789abcdef \
-            openlogtool-server:ci
+            callsign-roll-log-server:ci
 
       - name: Smoke-test deployment image
         run: |
           set -euo pipefail
-          test "$(docker inspect --format '{{.Config.User}}' openlogtool-server-ci)" = node
+          test "$(docker inspect --format '{{.Config.User}}' callsign-roll-log-server-ci)" = node
           ready=false
           for attempt in {1..30}; do
             if curl --fail --silent \
@@ -88,7 +88,7 @@ jobs:
             sleep 1
           done
           if [ "$ready" != true ]; then
-            docker logs openlogtool-server-ci
+            docker logs callsign-roll-log-server-ci
             exit 1
           fi
           curl --fail --silent http://127.0.0.1:3000/ >/dev/null
@@ -96,4 +96,4 @@ jobs:
 
       - name: Stop deployment image
         if: always()
-        run: docker rm --force openlogtool-server-ci || true
+        run: docker rm --force callsign-roll-log-server-ci || true

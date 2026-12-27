@@ -138,10 +138,17 @@ async function requestJson(
   return record(body, 'response');
 }
 
+export interface FilingFooterItem {
+  text: string;
+  href: string;
+}
+
 export async function getServerInfo(signal: AbortSignal): Promise<{
   protocolMin: number;
   protocolMax: number;
   features: string[];
+  officialSiteUrl: string;
+  filingFooter: FilingFooterItem[];
 }> {
   const body = await requestJson('/api/v1/server-info', { method: 'GET' }, signal);
   if (!Number.isInteger(body.protocolMin) || !Number.isInteger(body.protocolMax)) {
@@ -154,7 +161,38 @@ export async function getServerInfo(signal: AbortSignal): Promise<{
     protocolMin: Number(body.protocolMin),
     protocolMax: Number(body.protocolMax),
     features: body.features as string[],
+    officialSiteUrl: safeOfficialSiteUrl(body.officialSiteUrl),
+    filingFooter: safeFilingFooter(body.filingFooter),
   };
+}
+
+function safeFilingFooter(value: unknown): FilingFooterItem[] {
+  if (!Array.isArray(value)) return [];
+  const items: FilingFooterItem[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const text = typeof (raw as { text?: unknown }).text === 'string'
+      ? (raw as { text: string }).text.trim()
+      : '';
+    const href = typeof (raw as { href?: unknown }).href === 'string'
+      ? (raw as { href: string }).href.trim()
+      : '';
+    if (!text || !/^https?:\/\//i.test(href)) continue;
+    items.push({ text, href });
+    if (items.length === 10) break;
+  }
+  return items;
+}
+
+/** Older servers omit the field; a malformed or non-HTTP value must never become an href. */
+function safeOfficialSiteUrl(value: unknown): string {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) return '';
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 export async function exchangePublicShare(

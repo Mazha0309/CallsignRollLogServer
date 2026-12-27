@@ -14,8 +14,9 @@ import {
   requireAdminElevation,
 } from '../admin/elevation';
 import { appendGovernanceAudit, parseStoredObject } from '../admin/governance-audit';
+import { configSourceMap } from '../admin/config-sources';
 import { usernameIdentity } from '../auth/username-identity';
-import { validateWebClientUrl } from '../client-link';
+import { validateOfficialSiteUrl, validateWebClientUrl } from '../client-link';
 import {
   findSession,
   MembershipRow,
@@ -34,7 +35,7 @@ import {
 } from '../collaboration/live-draft';
 import { getRealtimeHub } from '../collaboration/realtime';
 import { publicShareDto, PublicShareRow } from '../collaboration/public';
-import { AppConfig, config } from '../config';
+import { AppConfig, config, loadConfig } from '../config';
 import { rememberBaseConfig } from '../config-overrides';
 import {
   llmCredentialStatus,
@@ -90,8 +91,9 @@ const MAX_PAGE_SIZE = 100;
 const MAX_EXPORT_LOGS = 1_000_000;
 const EXPORT_PAGE_SIZE = 512;
 const backupsInProgress = new WeakSet<Database.Database>();
-const EDITABLE_CONFIG_KEYS = [
+export const EDITABLE_CONFIG_KEYS = [
   'webClientUrl',
+  'officialSiteUrl',
   'corsOrigins',
   'accessTokenTtlSeconds',
   'refreshTokenTtlSeconds',
@@ -105,7 +107,7 @@ const EDITABLE_CONFIG_KEYS = [
   'llmTimeoutSeconds',
 ] as const;
 type EditableConfigKey = (typeof EDITABLE_CONFIG_KEYS)[number];
-const RESTART_CONFIG_KEYS = new Set<EditableConfigKey>([
+export const RESTART_CONFIG_KEYS = new Set<EditableConfigKey>([
   'port',
   'trustProxy',
   'jsonBodyLimit',
@@ -209,6 +211,7 @@ function openExportSnapshot(source: Database.Database): ExportSnapshot {
 
 function validateConfigValue(key: EditableConfigKey, value: unknown): unknown {
   if (key === 'webClientUrl') return validateWebClientUrl(value);
+  if (key === 'officialSiteUrl') return validateOfficialSiteUrl(value);
   if (key === 'corsOrigins') {
     if (!Array.isArray(value) || value.length > 100 || value.some((item) => typeof item !== 'string')) {
       throw validationError('corsOrigins must be an array of strings');
@@ -337,6 +340,7 @@ function applicableConfigOverrides(
 function editableConfigSnapshot(value: AppConfig): Record<EditableConfigKey, unknown> {
   return {
     webClientUrl: value.webClientUrl ?? '',
+    officialSiteUrl: value.officialSiteUrl ?? '',
     corsOrigins: value.corsOrigins,
     accessTokenTtlSeconds: value.accessTokenTtlSeconds,
     refreshTokenTtlSeconds: value.refreshTokenTtlSeconds,
@@ -358,6 +362,7 @@ function applyImmediateConfig(
 ): void {
   if (RESTART_CONFIG_KEYS.has(key)) return;
   if (key === 'webClientUrl') runtimeConfig.webClientUrl = value as string;
+  if (key === 'officialSiteUrl') runtimeConfig.officialSiteUrl = value as string;
   if (key === 'corsOrigins') runtimeConfig.corsOrigins = value as string[];
   if (key === 'accessTokenTtlSeconds') runtimeConfig.accessTokenTtlSeconds = value as number;
   if (key === 'refreshTokenTtlSeconds') runtimeConfig.refreshTokenTtlSeconds = value as number;
@@ -1292,6 +1297,15 @@ export function createAdminGovernanceV1Router(
       const q = queryScalar(req, 'q')?.trim();
       const controller = queryScalar(req, 'controller')?.trim();
       const includeDeleted = booleanQuery(req, 'includeDeleted');
+      const sort = queryScalar(req, 'sort') ?? 'timeAsc';
+      const orderBy = sort === 'timeAsc'
+        ? 'l.time ASC, l.sync_id ASC'
+        : sort === 'timeDesc'
+          ? 'l.time DESC, l.sync_id DESC'
+          : null;
+      if (!orderBy) {
+        throw new AppError(422, 'VALIDATION_FAILED', 'sort is invalid', { field: 'sort' });
+      }
       const db = database();
       currentSession(db, sessionId);
       const clauses = ['l.session_id = ?'];
@@ -1311,7 +1325,7 @@ export function createAdminGovernanceV1Router(
         .get(...params) as { count: number };
       const rows = db.prepare(`
         SELECT * FROM logs l WHERE ${where}
-        ORDER BY l.time ASC, l.sync_id ASC
+        ORDER BY ${orderBy}
         LIMIT ? OFFSET ?
       `).all(...params, pageSize, (page - 1) * pageSize) as LogRow[];
       auditSensitiveRead(db, req, sessionId, includeDeleted
@@ -2011,10 +2025,16 @@ export function createAdminGovernanceV1Router(
         (key) => JSON.stringify(desired[key]) !== JSON.stringify(effective[key]),
       );
       const llmCredential = llmCredentialStatus(db, runtimeConfig);
+      const sources = configSourceMap(
+        editableConfigSnapshot(baseConfig),
+        editableConfigSnapshot(loadConfig({})),
+        overrides,
+      );
       res.json({
         effective,
         desired,
         overrides,
+        sources,
         restartRequired: restartRequiredKeys.length > 0,
         restartRequiredKeys,
         readOnly: {
@@ -2088,6 +2108,11 @@ export function createAdminGovernanceV1Router(
             }
           }
           const after = applicableConfigOverrides(db, runtimeConfig);
+          const sources = configSourceMap(
+            editableConfigSnapshot(baseConfig),
+            editableConfigSnapshot(loadConfig({})),
+            after,
+          );
           const effective = { ...editableConfigSnapshot(runtimeConfig) };
           for (const [rawKey, value] of Object.entries(normalized)) {
             const key = rawKey as EditableConfigKey;
@@ -2105,6 +2130,7 @@ export function createAdminGovernanceV1Router(
               effective,
               desired,
               overrides: after,
+              sources,
               restartRequired: restartRequiredKeys.length > 0,
               restartRequiredKeys,
             },
@@ -2428,7 +2454,7 @@ export function createAdminGovernanceV1Router(
       temporaryDirectory = undefined;
       res.download(
         backupPath,
-        `openlogtool-${new Date().toISOString().replace(/[:.]/g, '-')}.db`,
+        `callsign-roll-log-${new Date().toISOString().replace(/[:.]/g, '-')}.db`,
         async (error) => {
           backupsInProgress.delete(db);
           await rm(directory, { recursive: true, force: true });

@@ -31,6 +31,8 @@ export interface PublicArchiveSession {
   id: string;
   title: string;
   closedAt: string;
+  sourceStatus: 'active' | 'closed';
+  snapshotAt: string;
   displayOrder: number;
   logCount: number;
 }

@@ -7,7 +7,6 @@ import {
   Input,
   Select,
   Statistic,
-  Table,
   Tag,
   Typography,
 } from 'antd';
@@ -21,6 +20,7 @@ import type {
 } from '../types';
 import { useI18n } from '../useI18n';
 import { filterPersonalDictionaryItems } from '../utils/personalCloud';
+import { ResponsiveTable } from './ResponsiveTable';
 
 function timestamp(value: string | null, locale: string): string {
   if (!value) return '—';
@@ -114,7 +114,7 @@ export function DictionarySnapshotViewer({ owner, personalDictionarySnapshot, ad
     >
       {items.length === 0
         ? <div className="empty-state"><Empty description={t('personalCloud.noMatchingDictionaryItems')} /></div>
-        : <Table<PersonalDictionarySnapshotItem>
+        : <ResponsiveTable<PersonalDictionarySnapshotItem>
           rowKey={(item) => `${item.dictType}\0${item.raw}`}
           dataSource={items}
           scroll={{ x: 920 }}

@@ -3,6 +3,12 @@
 Callsign Roll Log 的可选配套服务端，提供用户认证、Session/日志持久化、管理后台，以及协作 v1 的发布、成员和实时事件协议。
 客户端的本地记录、词库、历史和导入导出不依赖服务器或账号；只在需要云同步、好友及多人协作时部署本项目。
 
+## 文档
+
+- [使用手册](docs/user-guide.md)：成员门户、管理后台，以及好友协作、账号共享、公开页面的区别
+- [开发指南](docs/development.md)：目录、能力位、迁移和测试
+- 协议细节见下面的 API 文档。`docs/superpowers/` 是历史设计，不是现行接口
+
 完整协作协议见 [Session 协作 v1 设计](docs/superpowers/specs/2026-07-11-collaboration-v1-design.md)。
 当前专项 API 文档采用“主题 + `api-v1`”的 kebab-case 文件名：
 
@@ -12,6 +18,7 @@ Callsign Roll Log 的可选配套服务端，提供用户认证、Session/日志
 - [Public Live Share Statistics API v1](docs/public-liveshare-statistics-api-v1.md)
 - [Public Archive Lists API v1](docs/public-archive-lists-api-v1.md)
 - [Account Session Sharing API v1](docs/account-session-sharing-api-v1.md)
+- [Account Share Dictionary API v1](docs/account-share-dictionary-api-v1.md)
 - [好友、会话邀请与申请 API v1](docs/friends-collaboration-api-v1.md)
 
 新版共享入口为“好友与协作”：添加好友、处理消息、邀请或申请加入会话。
@@ -317,7 +324,7 @@ curl -X POST http://127.0.0.1:3000/api/v1/auth/bootstrap \
 | POST | `/api/v1/public-archive-lists/:listId/publish|unpublish` | 发布或取消发布归档列表 |
 | GET/PUT/DELETE | `/api/v1/public-archive-lists/:listId/members|sources...` | 管理归档成员与来源账户（所有者/管理员），支持按用户名精确添加 |
 | GET | `/api/v1/public-archive-lists/:listId/candidate-accounts?kind=` | 可添加账户候选列表（所有者仅见共享协作会话账户，管理员见全部） |
-| GET/POST/PATCH/PUT/DELETE | `/api/v1/public-archive-lists/:listId/available-sessions|sessions...` | 读取可用已关闭会话、创建/刷新/排序/删除快照 |
+| GET/POST/PATCH/PUT/DELETE | `/api/v1/public-archive-lists/:listId/available-sessions|sessions...` | 读取可用会话，批量创建/刷新/排序/删除静态快照 |
 | PUT/DELETE | `/api/v1/admin/public-archive-lists/:listId/alias` | 管理员设置、替换或删除根路径别名 |
 | GET | `/api/v1/public/archive-lists/:listId...` | 无 token 的公开归档列表及会话快照读取 |
 | GET | `/api/v1/public/archive-aliases/:alias...` | 无 token 的公开归档别名读取 |
@@ -408,6 +415,7 @@ Access token 默认 15 分钟有效，refresh token 默认 30 天有效并在刷
 ## 数据库迁移
 
 迁移作为 TypeScript 模块编译进 `dist`，启动时按版本和 checksum 顺序执行，不依赖运行时复制 `schema.sql`。
+完整版本名单以 `src/db/migrations.ts` 为准。下面只解释较早的迁移在做什么；v29 之后的账号共享、好友、批量授权、个人会话提升和共享词库见 [开发指南](docs/development.md)。
 
 基础迁移会：
 
@@ -432,11 +440,12 @@ Access token 默认 15 分钟有效，refresh token 默认 30 天有效并在刷
 - 规范用户名的 Unicode 不区分大小写身份，并增加账户登录有效期策略（迁移 v21、v22）；
 - 创建隐私安全的公开分享打开聚合与短期 HMAC 去重明细（迁移 v23）；
 - 为公开分享访问明细记录最近可信请求 IP，并把页面会话关联到公开 WebSocket ticket（迁移 v24）；
-- 创建公开归档列表及其成员、授权来源、不可变的已关闭 Session 快照/日志和根别名映射（迁移 v25）；
+- 创建公开归档列表及其成员、授权来源、不可变 Session 快照/日志和根别名映射（迁移 v25）；
 - 为 `public_archive_aliases` 增加并回填 `display_alias`，保留管理员选择的显示大小写，同时保持规范别名不区分大小写（迁移 v26）；
 - 创建按账户持久化的客户端兼容 Excel 导出样式设置（迁移 v27）；
 - 创建短期 Excel AI 校对预览、加密只写 LLM 凭据，并扩展 WebUI 可保存的 LLM 运行配置（迁移 v28）；
 - 将邀请码 HMAC 密钥指纹绑定到服务器数据库，阻止静默错换密钥；
+- 允许公开归档保存进行中或已结束会话，记录来源状态与快照时间（迁移 v38）；
 - 启用 WAL、外键和 5 秒 busy timeout。
 
 迁移 v9 会在启用账户管理写接口前校验历史 `users.role`：只接受 `admin`/`user`，且非空用户库必须至少保留一名管理员。发现损坏数据时服务器会拒绝启动，不会静默选择或提升任意账户；修复前应先备份数据库并明确核对管理员身份。
@@ -478,6 +487,7 @@ LLM_TIMEOUT_SECONDS=90
 |---|---|---|
 | `PORT` | `3000` | 监听端口 |
 | `DB_PATH` | `./data/openlogtool.db` | SQLite 路径 |
+| `NODE_ENV` | `development` | 运行环境；生产/容器部署固定为 `production`，缺失时按开发环境处理 |
 | `JWT_SECRET` | 无 | 必填，至少 32 字节 |
 | `ADMIN_BOOTSTRAP_TOKEN` | 无 | 空库必填，至少 24 字节 |
 | `INVITE_HMAC_KEY` | 无 | 必填，至少 32 字节；不得复用 JWT 密钥 |
@@ -486,6 +496,8 @@ LLM_TIMEOUT_SECONDS=90
 | `ACCESS_TOKEN_TTL_SECONDS` | `900` | Access token 生命周期 |
 | `REFRESH_TOKEN_TTL_DAYS` | `30` | Refresh token 生命周期 |
 | `CORS_ORIGINS` | 空 | 允许的跨域浏览器 Origin，逗号分隔 |
+| `WEB_CLIENT_URL` | 空 | Web 客户端完整地址；后台可覆盖，留空隐藏 `/connect` 的客户端按钮 |
+| `OFFICIAL_SITE_URL` | 空 | 公开分享页页脚链接的官网地址；后台可覆盖，留空隐藏官网链接 |
 | `TRUST_PROXY` | `false` | Express proxy 信任设置 |
 | `JSON_BODY_LIMIT` | `1mb` | JSON body 上限 |
 | `RATE_LIMIT_ENABLED` | `true` | 是否启用实例内存级基础限流；生产环境应保持启用 |

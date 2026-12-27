@@ -24,6 +24,8 @@ export interface ArchiveSnapshotInput {
   sourceSessionId: string;
 }
 
+export const MAX_ARCHIVE_SNAPSHOT_BATCH_SIZE = 100;
+
 export type ArchiveAccountKind = 'members' | 'sources';
 
 export interface ArchiveAccount {
@@ -63,6 +65,7 @@ export interface ArchiveSession {
   sourceUserId: string;
   sourceKind: 'personal' | 'collaboration';
   sourceSessionId: string;
+  sourceStatus: 'active' | 'closed';
   title: string;
   closedAt: string;
   displayOrder: number;
@@ -93,7 +96,8 @@ function archiveSession(row: Record<string, unknown>): ArchiveSession {
   return {
     id: row.id as string, listId: row.list_id as string, sourceUserId: row.source_user_id as string,
     sourceKind: row.source_kind as ArchiveSession['sourceKind'], sourceSessionId: row.source_session_id as string,
-    title: row.title as string, closedAt: row.closed_at as string, displayOrder: Number(row.display_order), logCount: Number(row.log_count), snapshotAt: row.snapshot_at as string,
+    sourceStatus: row.source_status as ArchiveSession['sourceStatus'], title: row.title as string, closedAt: row.closed_at as string,
+    displayOrder: Number(row.display_order), logCount: Number(row.log_count), snapshotAt: row.snapshot_at as string,
   };
 }
 
@@ -298,7 +302,7 @@ export function listAvailableArchiveSessions(db: Database.Database, listId: stri
       const personal = getValidatedPersonalSnapshot(db, user.id);
       if (personal) {
         for (const source of personal.sessions) {
-          if (source.status === 'closed' && !source.deleted_at) {
+          if ((source.status === 'active' || source.status === 'closed') && !source.deleted_at) {
             items.push({ source: 'personal', sessionId: source.session_id, title: source.title, status: source.status, role: null, ownerUserId: user.id, ownerUsername: user.username, logCount: personal.logs.filter((log) => log.session_id === source.session_id && !log.deleted_at).length, createdAt: source.created_at, updatedAt: source.updated_at, closedAt: source.closed_at, deletedAt: source.deleted_at, snapshotRevision: null });
           }
         }
@@ -308,7 +312,7 @@ export function listAvailableArchiveSessions(db: Database.Database, listId: stri
       ? db.prepare(`SELECT s.id, s.title, s.status, s.created_at, s.updated_at, s.closed_at, s.deleted_at, (SELECT COUNT(*) FROM logs l WHERE l.session_id = s.id AND l.deleted_at IS NULL) AS log_count FROM sessions s WHERE s.owner_user_id = ?`).all(user.id)
       : db.prepare(`SELECT s.id, s.title, s.status, s.created_at, s.updated_at, s.closed_at, s.deleted_at, sm.role, (SELECT COUNT(*) FROM logs l WHERE l.session_id = s.id AND l.deleted_at IS NULL) AS log_count FROM sessions s INNER JOIN session_members sm ON sm.session_id = s.id AND sm.user_id = ? AND sm.removed_at IS NULL WHERE s.owner_user_id = ?`).all(actor.userId, user.id);
     for (const row of rows as Array<Record<string, unknown>>) {
-      if (row.status === 'closed' && !row.deleted_at) items.push({ source: 'collaboration', sessionId: row.id as string, title: row.title as string, status: 'closed', role: (row.role as AccountSessionCatalogItem['role']) ?? null, ownerUserId: user.id, ownerUsername: user.username, logCount: Number(row.log_count), createdAt: row.created_at as string, updatedAt: row.updated_at as string, closedAt: row.closed_at as string | null, deletedAt: null, snapshotRevision: null });
+      if ((row.status === 'active' || row.status === 'closed') && !row.deleted_at) items.push({ source: 'collaboration', sessionId: row.id as string, title: row.title as string, status: row.status, role: (row.role as AccountSessionCatalogItem['role']) ?? null, ownerUserId: user.id, ownerUsername: user.username, logCount: Number(row.log_count), createdAt: row.created_at as string, updatedAt: row.updated_at as string, closedAt: row.closed_at as string | null, deletedAt: null, snapshotRevision: null });
     }
   }
   const needle = query.q?.toLocaleLowerCase();
@@ -331,19 +335,18 @@ function sourceSession(db: Database.Database, input: ArchiveSnapshotInput): Sour
   }
   const session = db.prepare(`SELECT title, created_at, closed_at, status, deleted_at FROM sessions WHERE id = ? AND owner_user_id = ?`)
     .get(input.sourceSessionId, input.sourceUserId) as Omit<SourceSession, 'logs'> | undefined;
-  if (!session) throw new AppError(422, 'ARCHIVE_SESSION_NOT_CLOSED', 'Archive source session is not closed');
+  if (!session) throw new AppError(422, 'ARCHIVE_SESSION_UNAVAILABLE', 'Archive source session is not available');
   const logs = db.prepare(`SELECT sync_id, time, controller, callsign, rst_sent, rst_rcvd, qth, device, power, antenna, height, remarks, deleted_at FROM logs WHERE session_id = ?`).all(input.sourceSessionId) as SourceLog[];
   return { ...session, logs };
 }
 
-function validateClosed(session: SourceSession): void {
-  if (session.status !== 'closed' || session.deleted_at || !session.closed_at) {
-    throw new AppError(422, 'ARCHIVE_SESSION_NOT_CLOSED', 'Archive source session is not closed');
+function validateArchivable(session: SourceSession): asserts session is SourceSession & { status: 'active' | 'closed' } {
+  if ((session.status !== 'active' && session.status !== 'closed') || session.deleted_at) {
+    throw new AppError(422, 'ARCHIVE_SESSION_UNAVAILABLE', 'Archive source session is not available');
   }
 }
 
-function snapshot(db: Database.Database, listId: string, actor: ArchiveActor, input?: ArchiveSnapshotInput, existingId?: string): ArchiveSession {
-  return db.transaction(() => {
+function snapshotInTransaction(db: Database.Database, listId: string, actor: ArchiveActor, input?: ArchiveSnapshotInput, existingId?: string): ArchiveSession {
     requireArchiveListManager(db, listId, actor);
     const refreshRow = existingId
       ? db.prepare(`SELECT * FROM public_archive_list_sessions WHERE id = ? AND list_id = ?`).get(existingId, listId) as Record<string, unknown> | undefined
@@ -357,7 +360,7 @@ function snapshot(db: Database.Database, listId: string, actor: ArchiveActor, in
     requireArchiveSourceAccount(db, listId, sourceInput.sourceUserId);
     requireArchiveSourceSessionVisible(db, actor, sourceInput.sourceUserId, sourceInput.sourceKind, sourceInput.sourceSessionId);
     const source = sourceSession(db, sourceInput);
-    validateClosed(source);
+    validateArchivable(source);
     const existing = existingId
       ? refreshRow
       : db.prepare(`SELECT * FROM public_archive_list_sessions WHERE list_id = ? AND source_user_id = ? AND source_kind = ? AND source_session_id = ?`).get(listId, sourceInput.sourceUserId, sourceInput.sourceKind, sourceInput.sourceSessionId) as Record<string, unknown> | undefined;
@@ -365,14 +368,15 @@ function snapshot(db: Database.Database, listId: string, actor: ArchiveActor, in
     if (!existing && existingId) throw new AppError(404, 'NOT_FOUND', 'Archive session was not found');
     const timestamp = now();
     const id = existingId ?? randomUUID();
+    const archivedAt = source.closed_at ?? timestamp;
     const displayOrder = existing ? Number(existing.display_order) : Number(db.prepare(`SELECT COUNT(*) FROM public_archive_list_sessions WHERE list_id = ?`).pluck().get(listId));
     if (existing) {
-      db.prepare(`UPDATE public_archive_list_sessions SET title = ?, closed_at = ?, source_created_at = ?, snapshot_at = ?, updated_at = ? WHERE id = ?`)
-        .run(source.title, source.closed_at, source.created_at, timestamp, timestamp, id);
+      db.prepare(`UPDATE public_archive_list_sessions SET title = ?, source_status = ?, closed_at = ?, source_created_at = ?, snapshot_at = ?, updated_at = ? WHERE id = ?`)
+        .run(source.title, source.status, archivedAt, source.created_at, timestamp, timestamp, id);
       db.prepare(`DELETE FROM public_archive_list_logs WHERE archive_session_id = ?`).run(id);
     } else {
-      db.prepare(`INSERT INTO public_archive_list_sessions (id, list_id, source_user_id, source_kind, source_session_id, title, status, closed_at, source_created_at, snapshot_at, display_order, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'closed', ?, ?, ?, ?, ?, ?, ?)`)
-        .run(id, listId, sourceInput.sourceUserId, sourceInput.sourceKind, sourceInput.sourceSessionId, source.title, source.closed_at, source.created_at, timestamp, displayOrder, actor.userId, timestamp, timestamp);
+      db.prepare(`INSERT INTO public_archive_list_sessions (id, list_id, source_user_id, source_kind, source_session_id, title, status, source_status, closed_at, source_created_at, snapshot_at, display_order, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'closed', ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(id, listId, sourceInput.sourceUserId, sourceInput.sourceKind, sourceInput.sourceSessionId, source.title, source.status, archivedAt, source.created_at, timestamp, displayOrder, actor.userId, timestamp, timestamp);
     }
     const insert = db.prepare(`INSERT INTO public_archive_list_logs (archive_session_id, source_sync_id, ordinal, time, controller, callsign, rst_sent, rst_rcvd, qth, device, power, antenna, height, remarks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     source.logs.filter((log) => !log.deleted_at).sort((left, right) => left.time.localeCompare(right.time) || left.sync_id.localeCompare(right.sync_id)).forEach((log, index) => insert.run(id, log.sync_id, index + 1, log.time, log.controller, log.callsign, log.rst_sent, log.rst_rcvd, log.qth, log.device, log.power, log.antenna, log.height, log.remarks));
@@ -383,10 +387,26 @@ function snapshot(db: Database.Database, listId: string, actor: ArchiveActor, in
       FROM public_archive_list_sessions s
       WHERE s.id = ?
     `).get(id) as Record<string, unknown>);
-  })();
 }
 
-export function createArchiveSnapshot(db: Database.Database, listId: string, actor: ArchiveActor, input: ArchiveSnapshotInput): ArchiveSession { return snapshot(db, listId, actor, input); }
+function snapshot(db: Database.Database, listId: string, actor: ArchiveActor, input?: ArchiveSnapshotInput, existingId?: string): ArchiveSession {
+  return db.transaction(() => snapshotInTransaction(db, listId, actor, input, existingId))();
+}
+
+export function createArchiveSnapshot(db: Database.Database, listId: string, actor: ArchiveActor, input: ArchiveSnapshotInput): ArchiveSession {
+  return snapshot(db, listId, actor, input);
+}
+
+export function createArchiveSnapshots(db: Database.Database, listId: string, actor: ArchiveActor, inputs: ArchiveSnapshotInput[]): ArchiveSession[] {
+  if (inputs.length < 1 || inputs.length > MAX_ARCHIVE_SNAPSHOT_BATCH_SIZE) {
+    throw new AppError(422, 'VALIDATION_FAILED', `sessions must contain 1-${MAX_ARCHIVE_SNAPSHOT_BATCH_SIZE} items`);
+  }
+  const keys = inputs.map((input) => JSON.stringify([input.sourceUserId, input.sourceKind, input.sourceSessionId]));
+  if (new Set(keys).size !== keys.length) {
+    throw new AppError(422, 'VALIDATION_FAILED', 'sessions must not contain duplicates');
+  }
+  return db.transaction(() => inputs.map((input) => snapshotInTransaction(db, listId, actor, input)))();
+}
 
 export function refreshArchiveSnapshot(db: Database.Database, listId: string, archiveSessionId: string, actor: ArchiveActor): ArchiveSession {
   return snapshot(db, listId, actor, undefined, archiveSessionId);

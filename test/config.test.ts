@@ -51,3 +51,15 @@ test('container mode is explicit and validates boolean environment values', () =
     /Invalid boolean value/,
   );
 });
+
+test('the official site URL is optional and validated like client links', () => {
+  assert.equal(loadConfig({}).officialSiteUrl, '');
+  assert.equal(
+    loadConfig({ OFFICIAL_SITE_URL: 'https://radio.example.org' }).officialSiteUrl,
+    'https://radio.example.org/',
+  );
+  assert.throws(
+    () => loadConfig({ OFFICIAL_SITE_URL: 'javascript:alert(1)' }),
+    /Client URLs must use HTTP\(S\)/,
+  );
+});

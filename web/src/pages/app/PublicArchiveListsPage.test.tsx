@@ -49,17 +49,36 @@ describe('PublicArchiveListsPage', () => {
     ], page: 1, pageSize: 25, total: 2, totalPages: 1 });
 
     renderPage();
-    const aliased = (await screen.findByText('Aliased net')).closest('tr')!;
-    expect(within(aliased).getByText('BA1ABC')).not.toBeNull();
-    expect(within(aliased).getByText('BR5AI')).not.toBeNull();
+    expect(screen.queryByText('From archive to public page')).toBeNull();
+    expect(screen.queryByText(/Flow: create an archive/)).toBeNull();
+    const aliased = (await screen.findByText('Aliased net')).closest<HTMLElement>('.archive-list-card')!;
+    expect(aliased.className.includes('ant-card-bordered')).toBe(false);
+    expect(within(aliased).getByText(/BA1ABC/)).not.toBeNull();
+    expect(within(aliased).getByText(/BR5AI/)).not.toBeNull();
     expect(within(aliased).getByText('Published')).not.toBeNull();
-    expect(within(aliased).getByRole('button', { name: /unpublish/i })).not.toBeNull();
+    expect(within(aliased).getByRole('button', { name: /manage/i })).not.toBeNull();
 
-    const draft = screen.getByText('Draft net').closest('tr')!;
-    expect(within(draft).getByText('BD4XYZ')).not.toBeNull();
+    const draft = screen.getByText('Draft net').closest<HTMLElement>('.archive-list-card')!;
+    expect(within(draft).getByText(/BD4XYZ/)).not.toBeNull();
     expect(within(draft).getByText('Unpublished')).not.toBeNull();
-    expect(within(draft).getByRole('button', { name: /^publish$/i })).not.toBeNull();
+    expect(within(draft).getByRole('button', { name: /manage/i })).not.toBeNull();
     expect(within(draft).queryByRole('button', { name: /copy public link/i })).toBeNull();
+  });
+
+  it('puts archive management first and keeps published actions out of the list overview', async () => {
+    archiveApi.list.mockResolvedValue({ items: [
+      { id: 'list-1', title: 'Published net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: true, displayAlias: 'BR5AI', capabilities: manageable },
+      { id: 'list-2', title: 'Draft net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: false, capabilities: manageable },
+    ], page: 1, pageSize: 25, total: 2, totalPages: 1 });
+
+    renderPage();
+    const publishedCard = (await screen.findByText('Published net')).closest<HTMLElement>('.archive-list-card')!;
+    expect(within(publishedCard).getByRole('link', { name: /open public page/i }).getAttribute('href')).toBe('/BR5AI');
+    expect(within(publishedCard).getByText(`${window.location.origin}/BR5AI`)).not.toBeNull();
+    expect(within(publishedCard).queryByRole('button', { name: /^publish$/i })).toBeNull();
+    expect(within(publishedCard).queryByRole('button', { name: /unpublish/i })).toBeNull();
+    await userEvent.setup().click(within(publishedCard).getByRole('button', { name: /manage/i }));
+    await screen.findByText('detail route list-1');
   });
 
   it('copies the alias public address for aliased lists and the internal address otherwise', async () => {
@@ -70,47 +89,26 @@ describe('PublicArchiveListsPage', () => {
 
     renderPage();
     const user = userEvent.setup();
-    const aliased = (await screen.findByText('Aliased net')).closest('tr')!;
+    const aliased = (await screen.findByText('Aliased net')).closest<HTMLElement>('.archive-list-card')!;
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(window.navigator.clipboard, 'writeText', { value: writeText, configurable: true });
     await user.click(within(aliased).getByRole('button', { name: /copy public link/i }));
     expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/BR5AI`);
 
-    const internal = screen.getByText('Internal net').closest('tr')!;
+    const internal = screen.getByText('Internal net').closest<HTMLElement>('.archive-list-card')!;
     await user.click(within(internal).getByRole('button', { name: /copy public link/i }));
     expect(writeText).toHaveBeenLastCalledWith(`${window.location.origin}/live/list/list-2`);
     expect(archiveAliasPublicUrl('BR5AI')).toBe('/BR5AI');
     expect(archiveListPublicUrl('list-2')).toBe('/live/list/list-2');
   });
 
-  it('publishes and unpublishes directly from the list table', async () => {
-    archiveApi.list.mockResolvedValueOnce({ items: [{ id: 'list-1', title: 'Draft net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: false, capabilities: manageable }], page: 1, pageSize: 25, total: 1, totalPages: 1 })
-      .mockResolvedValueOnce({ items: [{ id: 'list-1', title: 'Draft net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: true, capabilities: manageable }], page: 1, pageSize: 25, total: 1, totalPages: 1 })
-      .mockResolvedValue({ items: [{ id: 'list-1', title: 'Draft net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: false, capabilities: manageable }], page: 1, pageSize: 25, total: 1, totalPages: 1 });
-    archiveApi.publish.mockResolvedValue({ id: 'list-1', title: 'Draft net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: true, capabilities: manageable });
-    archiveApi.unpublish.mockResolvedValue({ id: 'list-1', title: 'Draft net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: false, capabilities: manageable });
-
+  it('keeps publish and unpublish actions out of the overview cards', async () => {
+    archiveApi.list.mockResolvedValue({ items: [{ id: 'list-1', title: 'Draft net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: false, capabilities: manageable }], page: 1, pageSize: 25, total: 1, totalPages: 1 });
     renderPage();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /^publish$/i }));
-
-    expect(archiveApi.publish).toHaveBeenCalledWith('list-1');
-    const publishedRow = await screen.findByText('Published');
-    await user.click(within(publishedRow.closest('tr')!).getByRole('button', { name: /unpublish/i }));
-    expect(archiveApi.unpublish).toHaveBeenCalledWith('list-1');
-    await screen.findByText('Unpublished');
-    expect(screen.queryByText('Published')).toBeNull();
-  });
-
-  it('explains that an empty archive list cannot be published', async () => {
-    archiveApi.list.mockResolvedValue({ items: [{ id: 'list-1', title: 'Empty net', ownerUserId: 'owner-1', ownerUsername: 'BA1ABC', isPublished: false, capabilities: manageable }], page: 1, pageSize: 25, total: 1, totalPages: 1 });
-    archiveApi.publish.mockRejectedValue(new ApiError(422, 'ARCHIVE_LIST_EMPTY', 'Add at least one archived session before publishing the archive list'));
-
-    renderPage();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: /^publish$/i }));
-
-    await screen.findByText('Add at least one closed session before publishing this archive list.');
+    await screen.findByText('Draft net');
+    expect(screen.queryByRole('button', { name: /^publish$/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /unpublish/i })).toBeNull();
+    expect(archiveApi.publish).not.toHaveBeenCalled();
   });
 
   it('opens the dedicated detail route from the list title', async () => {
@@ -163,8 +161,10 @@ describe('PublicArchiveListsPage', () => {
     await screen.findByText('First page list');
     await user.click(screen.getByRole('listitem', { name: '2' }));
     await screen.findByText('Final page list');
-    await user.click(screen.getByText('Final page list').closest('tr')!.querySelector('button.ant-btn-dangerous')!);
-    await user.click(await screen.findByRole('button', { name: /^ok$/i }));
+    const finalCard = screen.getByText('Final page list').closest<HTMLElement>('.archive-list-card')!;
+    await user.click(within(finalCard).getByRole('button', { name: /actions/i }));
+    await user.click(await screen.findByRole('menuitem', { name: /delete/i }));
+    await user.click(await screen.findByRole('button', { name: /^delete$/i }));
 
     await screen.findByText('First page list');
     expect(archiveApi.remove).toHaveBeenCalledWith('list-26');

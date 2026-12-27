@@ -1366,6 +1366,20 @@ CREATE TABLE server_config_overrides (
 );
 `;
 
+const OFFICIAL_SITE_SERVER_CONFIG_OVERRIDES_SQL = `
+CREATE TABLE server_config_overrides (
+  key TEXT PRIMARY KEY CHECK (key IN (
+    'corsOrigins', 'accessTokenTtlSeconds', 'refreshTokenTtlSeconds',
+    'rateLimitEnabled', 'port', 'trustProxy', 'jsonBodyLimit',
+    'llmProvider', 'llmBaseUrl', 'llmModel', 'llmTimeoutSeconds',
+    'webClientUrl', 'officialSiteUrl'
+  )),
+  value_json TEXT NOT NULL CHECK (json_valid(value_json)),
+  updated_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  updated_at TEXT NOT NULL
+);
+`;
+
 function widenServerConfigOverridesForLlm(db: Database.Database): void {
   const definition = db.prepare(`
     SELECT sql FROM sqlite_master
@@ -2402,6 +2416,93 @@ const migrations: readonly Migration[] = [
           INSERT INTO server_config_overrides SELECT * FROM server_config_overrides_v32;
           DROP TABLE server_config_overrides_v32;`);
       }
+    },
+  },
+  {
+    version: 34,
+    name: 'account_share_dictionary',
+    checksum: checksum('34', 'account_share_dictionary', 'grant-scoped-read-only-dictionary:v1'),
+    up(db) {
+      addColumnIfMissing(
+        db,
+        'account_share_grants',
+        'share_dictionary',
+        'INTEGER NOT NULL DEFAULT 0 CHECK (share_dictionary IN (0,1))',
+      );
+    },
+  },
+  {
+    version: 35,
+    name: 'official_site_url_override',
+    checksum: checksum('35', 'official_site_url_override', 'official-site-url-override:v1'),
+    up(db) {
+      const definition = db.prepare(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'server_config_overrides'",
+      ).pluck().get() as string | undefined;
+      if (!definition) {
+        throw new Error('server_config_overrides is required before migration v35');
+      }
+      if (definition.includes("'officialSiteUrl'")) return;
+      db.exec(`ALTER TABLE server_config_overrides RENAME TO server_config_overrides_v34;
+        ${OFFICIAL_SITE_SERVER_CONFIG_OVERRIDES_SQL}
+        INSERT INTO server_config_overrides (key, value_json, updated_by, updated_at)
+        SELECT key, value_json, updated_by, updated_at
+        FROM server_config_overrides_v34;
+        DROP TABLE server_config_overrides_v34;`);
+    },
+  },
+  {
+    version: 36,
+    name: 'registration_invites',
+    checksum: checksum('36', 'registration_invites', 'registration-invite-codes:v1'),
+    up(db) {
+      addColumnIfMissing(
+        db,
+        'server_settings',
+        'registration_invite_required',
+        'INTEGER NOT NULL DEFAULT 0 CHECK (registration_invite_required IN (0,1))',
+      );
+      addColumnIfMissing(
+        db,
+        'server_settings',
+        'registration_fixed_invite_hash',
+        'TEXT',
+      );
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS registration_invites (
+          id TEXT PRIMARY KEY,
+          code_hash TEXT NOT NULL UNIQUE CHECK (length(code_hash) = 64),
+          created_by TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          created_at TEXT NOT NULL,
+          used_at TEXT,
+          used_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+          revoked_at TEXT,
+          revoked_by TEXT REFERENCES users(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_registration_invites_created
+        ON registration_invites(created_at DESC);
+      `);
+    },
+  },
+  {
+    version: 37,
+    name: 'filing_footer',
+    checksum: checksum('37', 'filing_footer', 'filing-footer-json:v1'),
+    up(db) {
+      addColumnIfMissing(db, 'server_settings', 'filing_footer_json', 'TEXT');
+    },
+  },
+  {
+    version: 38,
+    name: 'public_archive_active_snapshots',
+    checksum: checksum('38', 'public_archive_active_snapshots', 'source-status-and-capture-time:v1'),
+    up(db) {
+      addColumnIfMissing(
+        db,
+        'public_archive_list_sessions',
+        'source_status',
+        "TEXT NOT NULL DEFAULT 'closed' CHECK (source_status IN ('active', 'closed'))",
+      );
     },
   },
 ];
