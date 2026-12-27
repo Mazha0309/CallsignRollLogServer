@@ -81,10 +81,6 @@ export default function PublicArchiveListDetailPage() {
 
   return <>{contextHolder}
     <PageHeader title={detail.data?.title ?? t('archives.detailTitle')} back={<Link to="/app/public-archives">{t('archives.backToLists')}</Link>} />
-    <div className="archive-flow-banner">
-      <span className="archive-flow-mark" aria-hidden="true">02—03</span>
-      <div><Typography.Text strong>{t('archives.detailFlowTitle')}</Typography.Text><Typography.Text type="secondary">{t('archives.detailFlowHint')}</Typography.Text></div>
-    </div>
     <AsyncContent loading={detail.loading} error={detail.error} onRetry={reload}>
       {detail.data && (() => {
         const list = detail.data;
@@ -138,7 +134,7 @@ export default function PublicArchiveListDetailPage() {
               <Typography.Text strong>{t('archives.snapshotCount', { count: list.sessions?.length ?? 0 })}</Typography.Text>
             </div>
           </Card>
-          <Card className="surface" title={t('archives.publicContent')} extra={canManageContents ? <Button type="primary" icon={<PlusOutlined />} onClick={() => { setSelectedSessions(new Map()); setPickerOpen(true); }}>{t('archives.addSessions')}</Button> : undefined}>
+          <Card className="surface" title={<div className="archive-content-card-heading"><Typography.Text strong>{t('archives.publicContent')}</Typography.Text><Typography.Text type="secondary">{t('archives.detailFlowHint')}</Typography.Text></div>} extra={canManageContents ? <Button type="primary" icon={<PlusOutlined />} onClick={() => { setSelectedSessions(new Map()); setPickerOpen(true); }}>{t('archives.addSessions')}</Button> : undefined}>
             {list.sessions?.length ? (
               mobile ? (
                 <List

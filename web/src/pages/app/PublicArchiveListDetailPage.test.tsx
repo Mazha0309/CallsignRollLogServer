@@ -69,6 +69,9 @@ describe('PublicArchiveListDetailPage', () => {
     expect(screen.getByRole('link', { name: /back to archive lists/i }).getAttribute('href')).toBe('/app/public-archives');
     expect(screen.getByRole('link', { name: /open public page/i }).getAttribute('href')).toBe('/BR5AI');
     expect(screen.getByText(`${window.location.origin}/BR5AI`)).not.toBeNull();
+    const contentCard = screen.getByText('Public content (static snapshots)').closest<HTMLElement>('.ant-card')!;
+    expect(within(contentCard).getByText(/Manage the session snapshots shown on this public page/)).not.toBeNull();
+    expect(screen.queryByText('02—03')).toBeNull();
     expect(screen.getByText('2 saved sessions')).not.toBeNull();
     await screen.findByText('Snapshot A');
     expect(screen.getByText('Snapshot B')).not.toBeNull();
