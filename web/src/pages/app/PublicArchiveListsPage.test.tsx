@@ -52,6 +52,7 @@ describe('PublicArchiveListsPage', () => {
     expect(screen.queryByText('From archive to public page')).toBeNull();
     expect(screen.queryByText(/Flow: create an archive/)).toBeNull();
     const aliased = (await screen.findByText('Aliased net')).closest<HTMLElement>('.archive-list-card')!;
+    expect(aliased.className.includes('ant-card-bordered')).toBe(false);
     expect(within(aliased).getByText(/BA1ABC/)).not.toBeNull();
     expect(within(aliased).getByText(/BR5AI/)).not.toBeNull();
     expect(within(aliased).getByText('Published')).not.toBeNull();

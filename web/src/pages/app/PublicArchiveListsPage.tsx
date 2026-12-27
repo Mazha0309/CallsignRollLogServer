@@ -92,7 +92,7 @@ export default function PublicArchiveListsPage({ embedded = false }: { embedded?
       <AsyncContent loading={lists.loading} error={lists.error} empty={!lists.loading && !lists.data?.items.length} onRetry={lists.reload}>
         <div className={`archive-list-grid${mobile ? ' archive-list-grid-mobile' : ''}`}>
           {(lists.data?.items ?? []).map((row) => (
-            <Card key={row.id} className="surface archive-list-card">
+            <Card key={row.id} bordered={false} className="archive-list-card">
               <div className="archive-list-card-heading">
                 <Link to={`/app/public-archives/${row.id}`}><Typography.Title level={4}>{row.title}</Typography.Title></Link>
                 <Tag color={row.isPublished ? 'green' : 'default'}>{row.isPublished ? t('archives.published') : t('archives.unpublished')}</Tag>
