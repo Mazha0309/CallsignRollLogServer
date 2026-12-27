@@ -1,5 +1,5 @@
 import { CopyOutlined, LinkOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Input, List, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
+import { Button, Card, Input, List, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { ApiError, archiveApi } from '../../api';
@@ -57,7 +57,10 @@ export default function PublicArchiveListDetailPage() {
 
   return <>{contextHolder}
     <PageHeader title={detail.data?.title ?? t('archives.detailTitle')} actions={<Space wrap><Link to="/app/public-archives">{t('archives.backToLists')}</Link></Space>} />
-    <Alert type="info" showIcon message={t('archives.detailFlowHint')} style={{ marginBottom: 16 }} />
+    <div className="archive-flow-banner">
+      <span className="archive-flow-mark" aria-hidden="true">02—03</span>
+      <div><Typography.Text strong>{t('archives.detailFlowTitle')}</Typography.Text><Typography.Text type="secondary">{t('archives.detailFlowHint')}</Typography.Text></div>
+    </div>
     <AsyncContent loading={detail.loading} error={detail.error} onRetry={reload}>
       {detail.data && (() => {
         const list = detail.data;
@@ -89,15 +92,27 @@ export default function PublicArchiveListDetailPage() {
           <ResponsiveTable<PublicArchiveListUser> rowKey="userId" size="small" dataSource={rows} pagination={false} columns={[{ title: t('archives.username'), dataIndex: 'username' }, { title: t('common.actions'), render: (_: unknown, row) => <Button danger onClick={() => void mutate(() => kind === 'members' ? archiveApi.removeMember(listId, row.userId) : archiveApi.removeSource(listId, row.userId))}>{t('common.delete')}</Button> }]} />
         </Card>;
         return <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-          <Card className="surface">
-            <Space wrap>
-              <Typography.Text>{t('archives.owner')}: <span>{list.ownerUsername}</span></Typography.Text>
-              <Tag color={list.isPublished ? 'green' : 'default'}>{list.isPublished ? t('archives.published') : t('archives.unpublished')}</Tag>
-              {list.isPublished && <Typography.Text copyable={{ text: `${window.location.origin}${publicUrl}` }}>{list.displayAlias ?? publicUrl}</Typography.Text>}
+          <Card className="surface archive-detail-overview">
+            <div className="archive-detail-overview-main">
+              <div className="archive-detail-status">
+                <Typography.Text type="secondary">{t('archives.owner')}: <span>{list.ownerUsername}</span></Typography.Text>
+                <Tag color={list.isPublished ? 'green' : 'default'}>{list.isPublished ? t('archives.published') : t('archives.unpublished')}</Tag>
+              </div>
               {canManageContents && <Button type="primary" loading={publishing} onClick={() => void togglePublished(list.isPublished)}>{list.isPublished ? t('archives.unpublish') : t('archives.publish')}</Button>}
-              {list.isPublished && <Button icon={<CopyOutlined />} onClick={() => void copy(publicUrl)}>{t('archives.copyPublicLink')}</Button>}
-              {list.isPublished && <Button icon={<LinkOutlined />} href={publicUrl} target="_blank">{t('archives.openPublicPage')}</Button>}
-            </Space>
+            </div>
+            {list.isPublished && <div className="archive-detail-public-address">
+              <div className="archive-detail-address-copy">
+                <Typography.Text type="secondary">{t('archives.publicAddress')}</Typography.Text>
+                <Typography.Text className="archive-address-value">{`${window.location.origin}${publicUrl}`}</Typography.Text>
+              </div>
+              <div className="archive-detail-address-actions">
+                <Button icon={<CopyOutlined />} onClick={() => void copy(publicUrl)}>{t('archives.copyPublicLink')}</Button>
+                <Button icon={<LinkOutlined />} href={publicUrl} target="_blank">{t('archives.openPublicPage')}</Button>
+              </div>
+            </div>}
+            <div className="archive-detail-snapshot-count">
+              <Typography.Text strong>{t('archives.snapshotCount', { count: list.sessions?.length ?? 0 })}</Typography.Text>
+            </div>
           </Card>
           <Card className="surface" title={t('archives.publicContent')} extra={canManageContents ? <Button type="primary" icon={<PlusOutlined />} onClick={() => setPickerOpen(true)}>{t('archives.addClosedSession')}</Button> : undefined}>
             {list.sessions?.length ? (

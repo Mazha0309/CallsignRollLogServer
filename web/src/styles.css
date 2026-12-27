@@ -85,6 +85,29 @@ button, input, textarea, select { font: inherit; }
 .table-toolbar { display: flex; align-items: center; gap: 8px; max-width: 100%; flex-wrap: wrap; }
 .table-toolbar-search { width: 280px; max-width: 100%; }
 .table-card-intro { margin: 0 !important; padding: 16px 24px; border-bottom: 1px solid var(--app-border); }
+.archive-flow-banner { margin-bottom: 16px; padding: 17px 20px; display: flex; align-items: center; gap: 16px; border: 1px solid color-mix(in srgb, #1677ff 24%, var(--app-border)); border-radius: 12px; background: color-mix(in srgb, #1677ff 5%, var(--app-elevated)); }
+.archive-flow-mark { flex: none; color: #1677ff; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+.archive-flow-banner > div { min-width: 0; display: grid; gap: 4px; }
+.archive-list-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 14px; }
+.archive-list-grid-mobile { grid-template-columns: 1fr; }
+.archive-list-card { width: 100%; height: 100%; }
+.archive-list-card .ant-card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 11px; }
+.archive-list-card-heading { width: 100%; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.archive-list-card-heading a { min-width: 0; color: inherit; }
+.archive-list-card-heading h4 { margin: 0 !important; overflow-wrap: anywhere; }
+.archive-list-public-address { width: 100%; min-width: 0; padding: 10px 11px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-bg); }
+.archive-address-value { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.archive-list-card-actions { width: 100%; margin-top: auto; padding-top: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.archive-list-card-actions > :last-child { margin-inline-start: auto; }
+.archive-list-pagination { display: flex; justify-content: flex-end; margin: 18px 0 2px; }
+.archive-detail-overview .ant-card-body { display: grid; gap: 16px; }
+.archive-detail-overview-main { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.archive-detail-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.archive-detail-status .ant-tag { margin: 0; }
+.archive-detail-public-address { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-bg); }
+.archive-detail-address-copy { min-width: 0; display: grid; gap: 4px; }
+.archive-detail-address-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.archive-detail-snapshot-count { padding-top: 12px; border-top: 1px solid var(--app-border); }
 .empty-state { min-height: 220px; display: grid; place-items: center; padding: 32px; }
 .error-state { min-height: 220px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 32px; text-align: center; }
 .error-code { color: var(--app-muted); font-family: ui-monospace, monospace; font-size: 12px; }
@@ -193,6 +216,14 @@ button, input, textarea, select { font: inherit; }
   .table-toolbar .ant-select { width: 100% !important; }
   .table-card-intro { padding: 14px 16px; }
   .table-card > .ant-card-body > .ant-table-wrapper .ant-pagination { padding-inline: 12px; }
+  .archive-flow-banner { align-items: flex-start; padding: 15px; gap: 11px; }
+  .archive-list-grid { grid-template-columns: 1fr; gap: 10px; }
+  .archive-list-public-address { align-items: flex-start; flex-wrap: wrap; }
+  .archive-address-value { flex-basis: 100%; order: 1; }
+  .archive-list-public-address .ant-btn { margin-inline-start: auto; }
+  .archive-detail-public-address { align-items: stretch; flex-direction: column; }
+  .archive-detail-address-actions { width: 100%; }
+  .archive-detail-address-actions .ant-btn { flex: 1; }
   .operations-liveshare-table .ant-card-head { align-items: flex-start; }
   .operations-liveshare-table .ant-card-head-wrapper { align-items: flex-start; flex-direction: column; padding-block: 12px; }
   .operations-liveshare-table .ant-card-extra { max-width: 100%; margin-inline-start: 0; text-align: start; }

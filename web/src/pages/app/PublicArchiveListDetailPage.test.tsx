@@ -66,9 +66,10 @@ describe('PublicArchiveListDetailPage', () => {
     expect(archiveApi.detail).toHaveBeenCalledWith('list-1');
     expect(screen.getByText('BA1ABC')).not.toBeNull();
     expect(screen.getByText('Published')).not.toBeNull();
-    expect(screen.getByText('BR5AI')).not.toBeNull();
     expect(screen.getByRole('link', { name: /back to archive lists/i }).getAttribute('href')).toBe('/app/public-archives');
     expect(screen.getByRole('link', { name: /open public page/i }).getAttribute('href')).toBe('/BR5AI');
+    expect(screen.getByText(`${window.location.origin}/BR5AI`)).not.toBeNull();
+    expect(screen.getByText('2 saved sessions')).not.toBeNull();
     await screen.findByText('Snapshot A');
     expect(screen.getByText('Snapshot B')).not.toBeNull();
   });
